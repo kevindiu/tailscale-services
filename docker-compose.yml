@@ -10,7 +10,7 @@ x-logging: &default-logging
 services:
   tailscale:
     <<: *default-logging
-    image: tailscale/tailscale:stable
+    image: tailscale/tailscale:v1.106.3
     container_name: tailscale
     hostname: ${TAILSCALE_HOSTNAME:-tailscale-services}
     environment:
@@ -65,7 +65,7 @@ services:
 
   adguardhome:
     <<: *default-logging
-    image: adguard/adguardhome:latest
+    image: adguard/adguardhome:v1.0.1
     container_name: adguardhome
     restart: unless-stopped
     network_mode: "service:tailscale"
@@ -99,7 +99,7 @@ services:
 
   rustdesk-hbbs:
     <<: *default-logging
-    image: rustdesk/rustdesk-server:latest
+    image: rustdesk/rustdesk-server:1.1.16
     container_name: rustdesk-hbbs
     restart: unless-stopped
     stop_grace_period: 10s
@@ -127,7 +127,7 @@ services:
 
   rustdesk-hbbr:
     <<: *default-logging
-    image: rustdesk/rustdesk-server:latest
+    image: rustdesk/rustdesk-server:1.1.16
     container_name: rustdesk-hbbr
     restart: unless-stopped
     network_mode: "service:tailscale"
@@ -156,7 +156,7 @@ services:
 
   hermes:
     <<: *default-logging
-    image: nousresearch/hermes-agent:latest
+    image: nousresearch/hermes-agent:v0.23.6
     container_name: hermes
     restart: unless-stopped
     stop_grace_period: 30s # Clean SQLite shutdown
@@ -206,7 +206,7 @@ services:
 
   immich-server:
     <<: *default-logging
-    image: ghcr.io/immich-app/immich-server:${IMMICH_VERSION:-release}
+    image: ghcr.io/immich-app/immich-server:v3.4.2
     container_name: immich-server
     restart: unless-stopped
     stop_grace_period: 30s
@@ -248,7 +248,7 @@ services:
   # Stays on default bridge (needs outbound access on first run to fetch models); uses built-in immich-healthcheck
   immich-machine-learning:
     <<: *default-logging
-    image: ghcr.io/immich-app/immich-machine-learning:${IMMICH_VERSION:-release}
+    image: ghcr.io/immich-app/immich-machine-learning:v3.4.2
     container_name: immich-machine-learning
     restart: unless-stopped
     volumes:
@@ -270,7 +270,7 @@ services:
   # Isolated on no-egress immich-internal bridge (unreachable from tailscale0 and internet)
   immich-redis:
     <<: *default-logging
-    image: docker.io/valkey/valkey:9
+    image: docker.io/valkey/valkey:9.2.1
     container_name: immich-redis
     restart: unless-stopped
     networks:
@@ -310,8 +310,8 @@ services:
 
   immich-postgres:
     <<: *default-logging
-    # Keep Postgres tag pinned to match official Immich compose (major/extension upgrades require dump/restore)
-    image: ghcr.io/immich-app/postgres:14-vectorchord0.4.3-pgvectors0.2.0
+    # Major/extension upgrades require checking Immich migration notes (may need dump/restore)
+    image: ghcr.io/immich-app/postgres:14-vectorchord0.4.3-pgvectors0.2.0@sha256:bcf63357191b76a916ae5eb93464d65c07511da41e3bf7a8416db519b40b1c23
     container_name: immich-postgres
     restart: unless-stopped
     stop_grace_period: 30s
@@ -350,7 +350,7 @@ services:
 
   rclone-manager:
     <<: *default-logging
-    image: ghcr.io/kevindiu/rclone-manager:${RCLONE_MANAGER_VERSION:-latest}
+    image: ghcr.io/kevindiu/rclone-manager:v1.0.5
     container_name: rclone-manager
     restart: unless-stopped
     stop_grace_period: 30s # Clean SQLite & rclone SIGINT shutdown
@@ -358,6 +358,7 @@ services:
     volumes:
       - ./data/rclone-manager:/config
       - ./data/rclone-manager/restore:/restore
+      - ./data:/source/data:ro
       - ${IMMICH_UPLOAD_LOCATION:-./data/immich/library}:/source/immich:ro
     environment:
       - TZ=${TZ:-Asia/Tokyo}
@@ -379,6 +380,48 @@ services:
           memory: 1G
           pids: 256
     # Uses built-in /api/health healthcheck from upstream image
+    depends_on:
+      tailscale:
+        condition: service_healthy
+        restart: true
+
+  moneyeasy:
+    <<: *default-logging
+    image: ghcr.io/kevindiu/moneyeasy:v0.2.1
+    container_name: moneyeasy
+    restart: unless-stopped
+    stop_grace_period: 30s # Clean SQLite WAL shutdown
+    network_mode: "service:tailscale"
+    volumes:
+      - ./data/moneyeasy:/data
+    environment:
+      - TZ=${TZ:-Asia/Tokyo}
+      - PORT=8086
+      - DB_PATH=/data/moneyeasy.db
+      - STATIC_DIR=/app/web/dist
+      - APP_PASSWORD=${MONEYEASY_APP_PASSWORD:-}
+      - GEMINI_API_KEY=${MONEYEASY_GEMINI_API_KEY:-}
+      - OPENAI_API_KEY=${MONEYEASY_OPENAI_API_KEY:-}
+      - ANTHROPIC_API_KEY=${MONEYEASY_ANTHROPIC_API_KEY:-}
+      - INGEST_API_KEY=${MONEYEASY_INGEST_API_KEY:-}
+      - IMAP_PASSWORD=${MONEYEASY_IMAP_PASSWORD:-}
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      - DAC_OVERRIDE
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+          pids: 256
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8086/api/v1/health >/dev/null || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
     depends_on:
       tailscale:
         condition: service_healthy

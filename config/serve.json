@@ -9,6 +9,9 @@
     "5443": {
       "HTTPS": true
     },
+    "8443": {
+      "HTTPS": true
+    },
     "9443": {
       "HTTPS": true
     }
@@ -35,6 +38,13 @@
         }
       }
     },
+    "${TS_CERT_DOMAIN}:8443": {
+      "Handlers": {
+        "/": {
+          "Proxy": "http://127.0.0.1:8086"
+        }
+      }
+    },
     "${TS_CERT_DOMAIN}:9443": {
       "Handlers": {
         "/": {
@@ -47,6 +57,7 @@
     "${TS_CERT_DOMAIN}:2443": false,
     "${TS_CERT_DOMAIN}:3443": false,
     "${TS_CERT_DOMAIN}:5443": false,
+    "${TS_CERT_DOMAIN}:8443": false,
     "${TS_CERT_DOMAIN}:9443": false
   }
 }

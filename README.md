@@ -1,6 +1,6 @@
 # tailscale-services
 
-Hardened Docker Compose stack running **Tailscale**, **AdGuard Home**, **RustDesk (`hbbs` + `hbbr`)**, **Hermes AI Agent**, **Immich**, and **Rclone Manager** inside a private Tailscale WireGuard mesh.
+Hardened Docker Compose stack running **Tailscale**, **AdGuard Home**, **RustDesk (`hbbs` + `hbbr`)**, **Hermes AI Agent**, **Immich**, **Rclone Manager**, and **MoneyEasy** inside a private Tailscale WireGuard mesh.
 
 ## Services
 
@@ -8,12 +8,13 @@ All user-facing containers share `network_mode: "service:tailscale"` with zero h
 
 | Service | Purpose | Tailnet Ports | Limits |
 | :--- | :--- | :--- | :--- |
-| **`tailscale`** | WireGuard mesh, Exit Node, HTTPS Serve | `41642/udp` *(host)*, `2443`/`3443`/`5443`/`9443` (HTTPS) | 512M / 256 PIDs |
+| **`tailscale`** | WireGuard mesh, Exit Node, HTTPS Serve | `41642/udp` *(host)*, `2443`/`3443`/`5443`/`8443`/`9443` (HTTPS) | 512M / 256 PIDs |
 | **`adguardhome`** | Ad-blocking DNS (DoH/DoT/H3 + DNSSEC) | `53` (DNS), `3443` (HTTPS UI) | 1.5G / 256 PIDs |
 | **`rustdesk-hbbs` / `hbbr`** | Private RustDesk ID & relay (`-k _`) | `21115–21119` | 256M / 256 PIDs each |
 | **`hermes`** | Containerized Hermes AI Agent + UI | `9443` (HTTPS, Basic Auth) | 2G / 1024 PIDs |
 | **`immich`** | Private photo/video backup + ML | `2443` (HTTPS UI / Mobile App) | 2G server, 4G ML, 1G DB, 256M cache |
 | **`rclone-manager`** | Cloud backup, versioning & file browser | `5443` (HTTPS UI, Login) | 1G / 256 PIDs |
+| **`moneyeasy`** | Personal expense tracker PWA (`go` + SQLite) | `8443` (HTTPS UI / Ingest API) | 512M / 256 PIDs |
 
 ## Quick Start
 
@@ -62,7 +63,7 @@ docker compose exec -it hermes hermes model   # List models
 
 ### Immich (`https://tailscale-services.<tailnet>.ts.net:2443`)
 Open the URL in a browser to create your admin account, then point the Immich mobile app to `https://tailscale-services.<tailnet>.ts.net:2443`.
-- Set `IMMICH_UPLOAD_LOCATION` in `.env` to relocate photo storage (defaults to `./data/immich/library`), and `IMMICH_VERSION` to pin releases.
+- Set `IMMICH_UPLOAD_LOCATION` in `.env` to relocate photo storage (defaults to `./data/immich/library`). Image tags are pinned in [`docker-compose.yml`](docker-compose.yml) and bumped via daily Renovate PRs.
 - Keep `IMMICH_DB_PASSWORD` and `IMMICH_REDIS_PASSWORD` alphanumeric-only (`A-Za-z0-9`) to avoid URL/auth escaping issues.
 
 ### Rclone Manager (`https://tailscale-services.<tailnet>.ts.net:5443`)
@@ -70,10 +71,16 @@ Open the URL in a browser to create your admin account on first visit (or pre-se
 - Immich library (`${IMMICH_UPLOAD_LOCATION}`) is mounted read-only at `/source/immich`; restored files can target `/restore` (`./data/rclone-manager/restore`).
 - Configure remotes (Google Drive, Crypt, S3, etc.) and scheduled incremental `--backup-dir` jobs directly in the Web UI.
 
+### MoneyEasy (`https://tailscale-services.<tailnet>.ts.net:8443`)
+Open the URL in a browser (or Safari **Add to Home Screen** for PWA).
+- Optional `.env` settings: `MONEYEASY_APP_PASSWORD` (Web UI login), `MONEYEASY_INGEST_API_KEY` (fixed `X-API-Key` for iOS Shortcuts `/api/v1/ingest/push` & email webhooks `/api/v1/ingest/email`), LLM keys, and `MONEYEASY_IMAP_PASSWORD`.
+- Persists SQLite WAL state in `./data/moneyeasy/moneyeasy.db` (backed up via `rclone-manager` at `/source/data/moneyeasy`).
+
 ## Maintenance & Troubleshooting
 
-**Update images** (always via Compose so dependents re-attach to `tailscale`'s namespace):
+**Update images** (daily [Renovate](.github/workflows/renovate.yml) PRs check all pinned images in `docker-compose.yml`; deploy via Compose so dependents re-attach to `tailscale`'s namespace):
 ```bash
+git pull
 docker compose pull
 docker compose up -d --remove-orphans --wait --wait-timeout 300
 ```

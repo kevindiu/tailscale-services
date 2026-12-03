@@ -1,0 +1,30 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:recommended"],
+  "timezone": "Asia/Tokyo",
+  "enabledManagers": ["docker-compose"],
+  "ignoreUnstable": true,
+  "prConcurrentLimit": 0,
+  "prHourlyLimit": 0,
+  "labels": ["dependencies", "docker"],
+  "packageRules": [
+    {
+      "description": "Track both tag and digest updates for Immich Postgres",
+      "matchPackageNames": ["ghcr.io/immich-app/postgres"],
+      "pinDigests": true
+    },
+    {
+      "description": "Keep Immich server and machine-learning versions in sync",
+      "matchPackageNames": [
+        "ghcr.io/immich-app/immich-server",
+        "ghcr.io/immich-app/immich-machine-learning"
+      ],
+      "groupName": "immich"
+    },
+    {
+      "description": "Group RustDesk hbbs and hbbr into one PR",
+      "matchPackageNames": ["rustdesk/rustdesk-server"],
+      "groupName": "rustdesk-server"
+    }
+  ]
+}

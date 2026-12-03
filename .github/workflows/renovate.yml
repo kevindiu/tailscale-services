@@ -1,0 +1,29 @@
+name: Renovate
+
+on:
+  schedule:
+    # Daily at 09:00 Asia/Tokyo (00:00 UTC)
+    - cron: '0 0 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+
+concurrency:
+  group: renovate
+  cancel-in-progress: false
+
+jobs:
+  renovate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Run Renovate
+        uses: renovatebot/github-action@v48.0.1
+        with:
+          token: ${{ secrets.RENOVATE_TOKEN || github.token }}
+        env:
+          GITHUB_COM_TOKEN: ${{ secrets.RENOVATE_TOKEN || github.token }}
+          RENOVATE_PLATFORM: github
+          RENOVATE_REPOSITORIES: ${{ github.repository }}
