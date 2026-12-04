@@ -407,7 +407,7 @@ services:
 
   moneyeasy:
     <<: *default-logging
-    image: ghcr.io/kevindiu/moneyeasy:v0.2.1
+    image: ghcr.io/kevindiu/moneyeasy:v0.2.2
     container_name: moneyeasy
     restart: unless-stopped
     stop_grace_period: 30s
