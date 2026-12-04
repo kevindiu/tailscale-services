@@ -4,19 +4,20 @@ AI agent instructions and invariants for `tailscale-services`. See [README.md](R
 
 ## Stack
 
-All application containers share `tailscale`'s network namespace (`network_mode: "service:tailscale"`):
-- **`tailscale`**: WireGuard mesh, MagicDNS (`tailscale-services`), exit node, and tailnet-only HTTPS proxy (`config/serve.json`).
+Network-level services share `tailscale`'s namespace (`network_mode: "service:tailscale"`), while HTTP apps run on isolated per-app Docker bridge networks proxied from `127.0.0.1` via `caddy`:
+- **`tailscale`**: WireGuard mesh, MagicDNS (`tailscale-services`), exit node, and tailnet-only HTTPS proxy (`config/serve.json`). Attached to `hermes-net`, `immich-net`, `rclone-net`, and `moneyeasy-net` (not `immich-internal`).
+- **`caddy`**: Read-only internal reverse proxy (`config/Caddyfile`, `admin off`, `auto_https off`) sharing `tailscale`'s namespace; bridges Tailscale Serve (`127.0.0.1`-only) to each isolated app network while preserving forwarded headers.
 - **`adguardhome`**: DNS ad-blocker (`0.0.0.0:53`), loopback Web UI (`127.0.0.1:3000` → HTTPS `:3443`).
 - **`rustdesk-hbbs` / `rustdesk-hbbr`**: Private RustDesk ID & relay (`-k _`, ports `21115–21119`).
-- **`hermes`**: Containerized Hermes AI agent (`nousresearch/hermes-agent`), loopback Web UI (`127.0.0.1:9119` → HTTPS `:9443`). Opt-in `/v1` API (`:8642`) requires `API_SERVER_ENABLED=true`, `API_SERVER_HOST=127.0.0.1`, and `API_SERVER_KEY`.
-- **`immich-server`**: Private photo/video backup, loopback Web UI (`127.0.0.1:2283` → HTTPS `:2443`). `immich-postgres` and password-authenticated `immich-redis` run on the isolated `immich-internal` (`internal: true`) bridge; `immich-machine-learning` stays on the default Compose bridge (unreachable from `tailscale0`).
-- **`rclone-manager`**: Cloud backup & encrypted file browser (`ghcr.io/kevindiu/rclone-manager`), loopback Web UI (`127.0.0.1:8085` → HTTPS `:5443`), non-root `UID 1000`, mounts `${IMMICH_UPLOAD_LOCATION}` read-only at `/source/immich` and `./data/rclone-manager/restore` at `/restore`. Uses SQLite `DELETE` journal mode for OrbStack `virtiofs` safety.
-- **`moneyeasy`**: Personal expense tracker PWA (`ghcr.io/kevindiu/moneyeasy`), Web UI & ingest API (`:8086` → HTTPS `:8443`), SQLite WAL persisted in `./data/moneyeasy/moneyeasy.db` (`stop_grace_period: 30s`).
+- **`hermes`**: Containerized Hermes AI agent (`nousresearch/hermes-agent`) on isolated `hermes-net`, Web UI (`:9119` → Caddy → HTTPS `:9443`). Opt-in `/v1` API (`:8642`) requires `API_SERVER_ENABLED=true`, `API_SERVER_HOST=0.0.0.0`, and `API_SERVER_KEY` (plus a `Caddyfile` + `serve.json` route if exposed).
+- **`immich-server`**: Private photo/video backup on `immich-net` + `immich-internal`, Web UI (`:2283` → Caddy → HTTPS `:2443`). Only `immich-server` reaches `immich-postgres` and password-authenticated `immich-redis` on `immich-internal` (`internal: true`); `immich-machine-learning` stays on `immich-net` (unreachable from `tailscale0`).
+- **`rclone-manager`**: Cloud backup & encrypted file browser (`ghcr.io/kevindiu/rclone-manager`) on isolated `rclone-net`, Web UI (`:8085` → Caddy → HTTPS `:5443`), non-root `UID 1000`, mounts `${IMMICH_UPLOAD_LOCATION}` read-only at `/source/immich` and `./data/rclone-manager/restore` at `/restore`. Uses SQLite `DELETE` journal mode for OrbStack `virtiofs` safety.
+- **`moneyeasy`**: Personal expense tracker PWA (`ghcr.io/kevindiu/moneyeasy`) on isolated `moneyeasy-net`, Web UI & ingest API (`:8086` → Caddy → HTTPS `:8443`), SQLite WAL persisted in `./data/moneyeasy/moneyeasy.db` (`stop_grace_period: 30s`).
 
 ## Security Invariants
 
 1. **No host ports:** Never add `ports:` mappings. Sole exception: `${TAILSCALE_UDP_PORT:-41642}:.../udp` on `tailscale` (pins WireGuard port for mobile stability without colliding with host `41641`).
-2. **Shared namespace:** User-facing services must keep `network_mode: "service:tailscale"` and `depends_on: tailscale: { condition: service_healthy, restart: true }`. Internal backends (DB, cache, ML) stay on the private Compose bridge with zero host ports.
+2. **Network isolation:** Only services requiring raw tailnet ports or loopback bridging (`adguardhome`, `rustdesk-*`, `caddy`) share `network_mode: "service:tailscale"` with `depends_on: tailscale: { condition: service_healthy, restart: true }`. HTTP apps (`hermes`, `immich-server`, `rclone-manager`, `moneyeasy`) stay on isolated per-app bridge networks with zero host ports and no `tailscale0` access. Internal backends (DB, cache) stay on `immich-internal` (`internal: true`), reachable only by `immich-server`.
 3. **No Docker socket:** Never mount `/var/run/docker.sock` or add an updater container. Updates run manually via Compose.
 4. **No host processes:** Hermes runs strictly inside Docker; never use host scripts or `host.docker.internal`.
 5. **Tailnet-only HTTPS:** Keep `"AllowFunnel": false` for every port in `config/serve.json`. Mount `./config:/config:ro` as a directory (not a single file) so `containerboot` watches changes. If binding port `443`, add `NET_BIND_SERVICE` to `tailscale.cap_add`.

@@ -1,0 +1,27 @@
+{
+	admin off
+	auto_https off
+	servers {
+		trusted_proxies static 127.0.0.1/8 ::1/128
+	}
+}
+
+:2283 {
+	bind 127.0.0.1
+	reverse_proxy immich-server:2283
+}
+
+:8085 {
+	bind 127.0.0.1
+	reverse_proxy rclone-manager:8085
+}
+
+:8086 {
+	bind 127.0.0.1
+	reverse_proxy moneyeasy:8086
+}
+
+:9119 {
+	bind 127.0.0.1
+	reverse_proxy hermes:9119
+}

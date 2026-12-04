@@ -4,11 +4,12 @@ Hardened Docker Compose stack running **Tailscale**, **AdGuard Home**, **RustDes
 
 ## Services
 
-All user-facing containers share `network_mode: "service:tailscale"` with zero host-exposed app ports (only `41642/udp` is published to pin WireGuard without colliding with a host `tailscaled` on `41641`). Web UIs bind `127.0.0.1` only and are served over tailnet-only HTTPS via [`config/serve.json`](config/serve.json); Immich's DB and authenticated Valkey run on an isolated `internal: true` bridge (`immich-internal`), and ML stays on the private Docker bridge.
+All services run with zero host-exposed app ports (only `41642/udp` is published to pin WireGuard without colliding with a host `tailscaled` on `41641`). Network-layer services (`adguardhome`, `rustdesk-*`, and `caddy`) share `network_mode: "service:tailscale"`, while HTTP apps (`hermes`, `immich-server`, `rclone-manager`, `moneyeasy`) run on isolated per-app Docker bridge networks with no `tailscale0` access. Tailscale Serve terminates tailnet-only HTTPS via [`config/serve.json`](config/serve.json) and proxies through [`config/Caddyfile`](config/Caddyfile) to each app network; Immich's DB and authenticated Valkey run on `immich-internal` (`internal: true`), reachable only by `immich-server`.
 
 | Service | Purpose | Tailnet Ports | Limits |
 | :--- | :--- | :--- | :--- |
 | **`tailscale`** | WireGuard mesh, Exit Node, HTTPS Serve | `41642/udp` *(host)*, `2443`/`3443`/`5443`/`8443`/`9443` (HTTPS) | 512M / 256 PIDs |
+| **`caddy`** | Internal loopback-to-bridge HTTP proxy | *(loopback only)* | 128M / 128 PIDs |
 | **`adguardhome`** | Ad-blocking DNS (DoH/DoT/H3 + DNSSEC) | `53` (DNS), `3443` (HTTPS UI) | 1.5G / 256 PIDs |
 | **`rustdesk-hbbs` / `hbbr`** | Private RustDesk ID & relay (`-k _`) | `21115–21119` | 256M / 256 PIDs each |
 | **`hermes`** | Containerized Hermes AI Agent + UI | `9443` (HTTPS, Basic Auth) | 2G / 1024 PIDs |

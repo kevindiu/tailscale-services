@@ -26,7 +26,6 @@ services:
     sysctls:
       - net.ipv4.ip_forward=1
       - net.ipv6.conf.all.forwarding=1
-    # Decouples container bootstrap/reconnect DNS from host Tailscale DNS loops
     dns:
       - 9.9.9.10
       - 1.1.1.1
@@ -41,16 +40,17 @@ services:
     cap_add:
       - NET_ADMIN
       - NET_RAW
-      - DAC_OVERRIDE # Access host-owned mode-700 ./data/tailscale on Linux
-      # Add NET_BIND_SERVICE if binding port 443 in config/serve.json
+      - DAC_OVERRIDE
     deploy:
       resources:
         limits:
           memory: 512M
           pids: 256
     networks:
-      - default
-      - immich-internal
+      - hermes-net
+      - immich-net
+      - rclone-net
+      - moneyeasy-net
     restart: unless-stopped
     # Check BackendState explicitly (`tailscale status` exits 0 even when logged out)
     healthcheck:
@@ -59,9 +59,45 @@ services:
       timeout: 10s
       retries: 3
       start_period: 15s
-    # Only host-mapped port: pins WireGuard UDP port (41642 avoids colliding with host tailscaled on 41641)
     ports:
       - "${TAILSCALE_UDP_PORT:-41642}:${TAILSCALE_UDP_PORT:-41642}/udp"
+
+  caddy:
+    <<: *default-logging
+    image: caddy:2.10.0-alpine
+    container_name: caddy
+    restart: unless-stopped
+    network_mode: "service:tailscale"
+    read_only: true
+    tmpfs:
+      - /config:size=16M
+      - /data:size=16M
+      - /tmp:size=16M
+    environment:
+      - TZ=${TZ:-Asia/Tokyo}
+    volumes:
+      - ./config/Caddyfile:/etc/caddy/Caddyfile:ro
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      - NET_BIND_SERVICE # Required to exec /usr/bin/caddy (file cap) under no-new-privileges
+    deploy:
+      resources:
+        limits:
+          memory: 128M
+          pids: 128
+    depends_on:
+      tailscale:
+        condition: service_healthy
+        restart: true
+    healthcheck:
+      test: ["CMD-SHELL", "nc -z -w2 127.0.0.1 2283 && nc -z -w2 127.0.0.1 8085 && nc -z -w2 127.0.0.1 8086 && nc -z -w2 127.0.0.1 9119 || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
 
   adguardhome:
     <<: *default-logging
@@ -159,21 +195,18 @@ services:
     image: nousresearch/hermes-agent:v0.23.6
     container_name: hermes
     restart: unless-stopped
-    stop_grace_period: 30s # Clean SQLite shutdown
+    stop_grace_period: 30s
     command: gateway run
-    network_mode: "service:tailscale"
+    networks:
+      - hermes-net
     volumes:
       - ./data/hermes:/opt/data
     environment:
       - TZ=${TZ:-Asia/Tokyo}
       - HERMES_UID=10000
       - HERMES_GID=10000
-      # Optional: inject LLM keys from .env instead of `hermes setup` (avoid empty values)
-      # - OPENAI_API_KEY=${HERMES_OPENAI_API_KEY:?}
-      # - ANTHROPIC_API_KEY=${HERMES_ANTHROPIC_API_KEY:?}
-      # - OPENROUTER_API_KEY=${HERMES_OPENROUTER_API_KEY:?}
       - HERMES_DASHBOARD=true
-      - HERMES_DASHBOARD_HOST=127.0.0.1 # Exposed via Tailscale Serve HTTPS (:9443)
+      - HERMES_DASHBOARD_HOST=0.0.0.0
       - HERMES_DASHBOARD_PORT=9119
       - HERMES_DASHBOARD_BASIC_AUTH_USERNAME=${HERMES_DASHBOARD_USER:-admin}
       - HERMES_DASHBOARD_BASIC_AUTH_PASSWORD=${HERMES_DASHBOARD_PASSWORD:?HERMES_DASHBOARD_PASSWORD must be set in .env}
@@ -181,7 +214,6 @@ services:
       - no-new-privileges:true
     cap_drop:
       - ALL
-    # Required for entrypoint chown + UID/GID drop to HERMES_UID
     cap_add:
       - CHOWN
       - DAC_OVERRIDE
@@ -199,10 +231,6 @@ services:
       timeout: 5s
       retries: 3
       start_period: 25s
-    depends_on:
-      tailscale:
-        condition: service_healthy
-        restart: true
 
   immich-server:
     <<: *default-logging
@@ -210,12 +238,14 @@ services:
     container_name: immich-server
     restart: unless-stopped
     stop_grace_period: 30s
-    network_mode: "service:tailscale"
+    networks:
+      - immich-net
+      - immich-internal
     volumes:
       - ${IMMICH_UPLOAD_LOCATION:-./data/immich/library}:/data
     environment:
       - TZ=${TZ:-Asia/Tokyo}
-      - IMMICH_HOST=127.0.0.1 # Exposed via Tailscale Serve HTTPS (:2443)
+      - IMMICH_HOST=0.0.0.0
       - IMMICH_PORT=2283
       - DB_HOSTNAME=immich-postgres
       - DB_USERNAME=${IMMICH_DB_USER:-postgres}
@@ -235,22 +265,19 @@ services:
         limits:
           memory: 2G
           pids: 512
-    # Uses built-in immich-healthcheck from upstream image
     depends_on:
-      tailscale:
-        condition: service_healthy
-        restart: true
       immich-postgres:
         condition: service_healthy
       immich-redis:
         condition: service_healthy
 
-  # Stays on default bridge (needs outbound access on first run to fetch models); uses built-in immich-healthcheck
   immich-machine-learning:
     <<: *default-logging
     image: ghcr.io/immich-app/immich-machine-learning:v3.4.2
     container_name: immich-machine-learning
     restart: unless-stopped
+    networks:
+      - immich-net
     volumes:
       - ./data/immich/model-cache:/cache
     environment:
@@ -267,7 +294,6 @@ services:
           memory: 4G
           pids: 512
 
-  # Isolated on no-egress immich-internal bridge (unreachable from tailscale0 and internet)
   immich-redis:
     <<: *default-logging
     image: docker.io/valkey/valkey:9.2.1
@@ -310,7 +336,6 @@ services:
 
   immich-postgres:
     <<: *default-logging
-    # Major/extension upgrades require checking Immich migration notes (may need dump/restore)
     image: ghcr.io/immich-app/postgres:14-vectorchord0.4.3-pgvectors0.2.0@sha256:bcf63357191b76a916ae5eb93464d65c07511da41e3bf7a8416db519b40b1c23
     container_name: immich-postgres
     restart: unless-stopped
@@ -353,8 +378,9 @@ services:
     image: ghcr.io/kevindiu/rclone-manager:v1.0.5
     container_name: rclone-manager
     restart: unless-stopped
-    stop_grace_period: 30s # Clean SQLite & rclone SIGINT shutdown
-    network_mode: "service:tailscale"
+    stop_grace_period: 30s
+    networks:
+      - rclone-net
     volumes:
       - ./data/rclone-manager:/config
       - ./data/rclone-manager/restore:/restore
@@ -362,12 +388,11 @@ services:
       - ${IMMICH_UPLOAD_LOCATION:-./data/immich/library}:/source/immich:ro
     environment:
       - TZ=${TZ:-Asia/Tokyo}
-      - RCLONE_MANAGER_HOST=127.0.0.1 # Exposed via Tailscale Serve HTTPS (:5443)
+      - RCLONE_MANAGER_HOST=0.0.0.0
       - PORT=8085
       - RCLONE_MANAGER_DATA_DIR=/config
-      # DELETE journal mode avoids SQLite WAL -shm corruption across OrbStack virtiofs bind mounts
+      # DELETE journal mode avoids SQLite WAL -shm corruption on OrbStack virtiofs
       - RCLONE_MANAGER_DB_PATH=/config/rclone-manager.db?_pragma=journal_mode(DELETE)&_pragma=busy_timeout(5000)&_pragma=foreign_keys(ON)
-      # Optional: seed initial admin account (min 8-char password); leave unset to configure via Web UI on first visit
       - RCLONE_MANAGER_ADMIN_USER=${RCLONE_MANAGER_ADMIN_USER:-}
       - RCLONE_MANAGER_ADMIN_PASSWORD=${RCLONE_MANAGER_ADMIN_PASSWORD:-}
     security_opt:
@@ -379,19 +404,15 @@ services:
         limits:
           memory: 1G
           pids: 256
-    # Uses built-in /api/health healthcheck from upstream image
-    depends_on:
-      tailscale:
-        condition: service_healthy
-        restart: true
 
   moneyeasy:
     <<: *default-logging
     image: ghcr.io/kevindiu/moneyeasy:v0.2.1
     container_name: moneyeasy
     restart: unless-stopped
-    stop_grace_period: 30s # Clean SQLite WAL shutdown
-    network_mode: "service:tailscale"
+    stop_grace_period: 30s
+    networks:
+      - moneyeasy-net
     volumes:
       - ./data/moneyeasy:/data
     environment:
@@ -422,11 +443,11 @@ services:
       timeout: 5s
       retries: 3
       start_period: 15s
-    depends_on:
-      tailscale:
-        condition: service_healthy
-        restart: true
 
 networks:
+  hermes-net:
+  immich-net:
   immich-internal:
     internal: true
+  rclone-net:
+  moneyeasy-net:
