@@ -101,7 +101,7 @@ services:
 
   adguardhome:
     <<: *default-logging
-    image: adguard/adguardhome:v1.0.1
+    image: adguard/adguardhome:v1.0.2
     container_name: adguardhome
     restart: unless-stopped
     network_mode: "service:tailscale"
