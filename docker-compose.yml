@@ -296,7 +296,7 @@ services:
 
   immich-redis:
     <<: *default-logging
-    image: docker.io/valkey/valkey:9.2.1
+    image: docker.io/valkey/valkey:9.2.2
     container_name: immich-redis
     restart: unless-stopped
     networks:
