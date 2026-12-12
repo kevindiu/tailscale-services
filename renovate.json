@@ -9,8 +9,11 @@
   "labels": ["dependencies", "docker"],
   "packageRules": [
     {
-      "description": "Track both tag and digest updates for Immich Postgres",
-      "matchPackageNames": ["ghcr.io/immich-app/postgres"],
+      "description": "Track both tag and digest updates for Immich Postgres and Golink",
+      "matchPackageNames": [
+        "ghcr.io/immich-app/postgres",
+        "ghcr.io/tailscale/golink"
+      ],
       "pinDigests": true
     },
     {

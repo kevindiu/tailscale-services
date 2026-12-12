@@ -441,6 +441,35 @@ services:
       retries: 3
       start_period: 15s
 
+  golink:
+    <<: *default-logging
+    image: ghcr.io/tailscale/golink:main@sha256:c7bd23d468493ff97fc6d1a70ad50913daca585c2c89ce6fb50cced284a82d3e
+    container_name: golink
+    restart: unless-stopped
+    stop_grace_period: 30s
+    read_only: true
+    tmpfs:
+      - /tmp:size=16M
+    networks:
+      - golink-net
+    dns:
+      - 9.9.9.10
+      - 1.1.1.1
+    volumes:
+      - ./data/golink:/home/nonroot
+    environment:
+      - TZ=${TZ:-Asia/Tokyo}
+      - TS_AUTHKEY=${GOLINK_TS_AUTHKEY:-${TS_AUTHKEY}}
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+          pids: 128
+
 networks:
   hermes-net:
   immich-net:
@@ -448,3 +477,4 @@ networks:
     internal: true
   rclone-net:
   moneyeasy-net:
+  golink-net:

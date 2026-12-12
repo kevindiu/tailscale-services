@@ -1,6 +1,6 @@
 # tailscale-services
 
-Hardened Docker Compose stack running **Tailscale**, **AdGuard Home**, **RustDesk (`hbbs` + `hbbr`)**, **Hermes AI Agent**, **Immich**, **Rclone Manager**, and **MoneyEasy** inside a private Tailscale WireGuard mesh.
+Hardened Docker Compose stack running **Tailscale**, **AdGuard Home**, **RustDesk (`hbbs` + `hbbr`)**, **Hermes AI Agent**, **Immich**, **Rclone Manager**, **MoneyEasy**, and **Golink** inside a private Tailscale WireGuard mesh.
 
 ## Services
 
@@ -16,6 +16,7 @@ All services run with zero host-exposed app ports (only `41642/udp` is published
 | **`immich`** | Private photo/video backup + ML | `2443` (HTTPS UI / Mobile App) | 2G server, 4G ML, 1G DB, 256M cache |
 | **`rclone-manager`** | Cloud backup, versioning & file browser | `5443` (HTTPS UI, Login) | 1G / 256 PIDs |
 | **`moneyeasy`** | Personal expense tracker PWA (`go` + SQLite) | `8443` (HTTPS UI / Ingest API) | 512M / 256 PIDs |
+| **`golink`** | Private `go/` shortlinks (`tsnet` + SQLite) | `http://go/` (own `go` tailnet node) | 256M / 128 PIDs |
 
 ## Quick Start
 
@@ -77,6 +78,11 @@ Open the URL in a browser to create your admin account on first visit (or pre-se
 Open the URL in a browser (or Safari **Add to Home Screen** for PWA).
 - Optional `.env` settings: `MONEYEASY_APP_PASSWORD` (Web UI login), `MONEYEASY_INGEST_API_KEY` (fixed `X-API-Key` for iOS Shortcuts `/api/v1/ingest/push` & email webhooks `/api/v1/ingest/email`), LLM keys, and `MONEYEASY_IMAP_PASSWORD`.
 - Persists SQLite WAL state in `./data/moneyeasy/moneyeasy.db` (backed up via `rclone-manager` at `/source/data/moneyeasy`).
+
+### Golink (`http://go/`)
+Joins the tailnet directly via embedded `tsnet` as `go` (reuses `TS_AUTHKEY`, or set a dedicated tagged `GOLINK_TS_AUTHKEY` in `.env`).
+- In [Tailscale Admin → Machines](https://login.tailscale.com/admin/machines), open `...` on `go` → **Disable key expiry** (unless using a tagged key).
+- Open `http://go/` to create shortlinks (e.g. `go/immich`, `go/money`, `go/adguard`, `go/rclone`, `go/hermes`). Persists `tsnet` state and SQLite DB (`golink.db`) in `./data/golink` (runs as UID `65532`; on Linux hosts run `sudo chown 65532:65532 data/golink`).
 
 ## Maintenance & Troubleshooting
 

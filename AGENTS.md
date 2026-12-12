@@ -13,6 +13,7 @@ Network-level services share `tailscale`'s namespace (`network_mode: "service:ta
 - **`immich-server`**: Private photo/video backup on `immich-net` + `immich-internal`, Web UI (`:2283` → Caddy → HTTPS `:2443`). Only `immich-server` reaches `immich-postgres` and password-authenticated `immich-redis` on `immich-internal` (`internal: true`); `immich-machine-learning` stays on `immich-net` (unreachable from `tailscale0`).
 - **`rclone-manager`**: Cloud backup & encrypted file browser (`ghcr.io/kevindiu/rclone-manager`) on isolated `rclone-net`, Web UI (`:8085` → Caddy → HTTPS `:5443`), non-root `UID 1000`, mounts `${IMMICH_UPLOAD_LOCATION}` read-only at `/source/immich` and `./data/rclone-manager/restore` at `/restore`. Uses SQLite `DELETE` journal mode for OrbStack `virtiofs` safety.
 - **`moneyeasy`**: Personal expense tracker PWA (`ghcr.io/kevindiu/moneyeasy`) on isolated `moneyeasy-net`, Web UI & ingest API (`:8086` → Caddy → HTTPS `:8443`), SQLite WAL persisted in `./data/moneyeasy/moneyeasy.db` (`stop_grace_period: 30s`).
+- **`golink`**: Private tailnet shortlink service (`ghcr.io/tailscale/golink`, digest-pinned, distroless UID `65532`, `read_only: true`) on isolated `golink-net`, joining the tailnet directly as `go` via embedded `tsnet` (no host ports, explicit public `dns:` to avoid AdGuard DNS loops), persisting `tsnet` state and SQLite DB in `./data/golink` (`stop_grace_period: 30s`).
 
 ## Security Invariants
 
@@ -28,7 +29,7 @@ Network-level services share `tailscale`'s namespace (`network_mode: "service:ta
 
 - Keep `name: tailscale-services` at the root of `docker-compose.yml`.
 - Keep `TS_ACCEPT_DNS=false` and explicit public `dns:` on `tailscale` (prevents container/host DNS loop deadlocks with AdGuard; Tailscale Admin **Use with exit node** keeps exit-node clients on AdGuard).
-- **Real healthchecks only:** Probe the actual service (`nc -z 127.0.0.1 53`, `GET /api/health`); never add catch-all fallbacks (e.g. `|| test -e /proc/net/tcp`). Do not add shell healthchecks to `rustdesk` (minimal image).
+- **Real healthchecks only:** Probe the actual service (`nc -z 127.0.0.1 53`, `GET /api/health`); never add catch-all fallbacks (e.g. `|| test -e /proc/net/tcp`). Do not add shell healthchecks to `rustdesk` or `golink` (minimal/distroless images).
 - **Stateful shutdowns:** Keep `stop_grace_period` on services writing DB state (Hermes uses `30s` for SQLite).
 - **Namespace re-attachment:** Dependents bind to `tailscale` by container ID. Always update through `docker compose pull && docker compose up -d --remove-orphans`, and verify dependents recreated if `tailscale` was recreated by a config change.
 - **AdGuard config edits:** Always `docker compose stop adguardhome` before editing `data/adguard/conf/AdGuardHome.yaml` (AdGuard overwrites it on exit).
