@@ -1,0 +1,37 @@
+.PHONY: help update pull up down restart ps logs serve-status init
+.DEFAULT_GOAL := help
+
+WAIT_TIMEOUT ?= 300
+
+help: ## Show available targets
+	@awk 'BEGIN {FS = ":.*## "} /^[a-zA-Z0-9_-]+:.*## / {printf "  \033[36m%-14s\033[0m %s\n", $$1, $$2}' $(MAKEFILE_LIST)
+
+update: ## Pull latest git commits, pull images, and update the Compose stack
+	git pull --ff-only
+	$(MAKE) pull
+	$(MAKE) up
+	$(MAKE) ps
+
+pull: ## Pull latest Docker images
+	docker compose pull
+
+up: ## Start or update services and wait until healthy
+	docker compose up -d --remove-orphans --wait --wait-timeout $(WAIT_TIMEOUT)
+
+down: ## Stop and remove containers
+	docker compose down
+
+restart: ## Restart services (pass S=<service> for a single service)
+	docker compose restart $(S)
+
+ps: ## Show container status
+	docker compose ps
+
+logs: ## Tail logs (pass S=<service> for a single service)
+	docker compose logs -f --tail=100 $(S)
+
+serve-status: ## Show Tailscale Serve HTTPS routes
+	docker compose exec tailscale tailscale serve status
+
+init: ## Initialize data/ directories and permissions
+	./scripts/init-volumes.sh
