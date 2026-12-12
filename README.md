@@ -60,6 +60,7 @@ docker compose exec -it hermes hermes chat    # CLI chat
 docker compose exec -it hermes hermes model   # List models
 ```
 - `./data/hermes` is `700` owned by UID `10000` (`sudo` required from host).
+- Gateway Webapp is served by `gateway run` when `webapp:` (`enabled: true`, `host: 0.0.0.0`, `port: 9119`, `public_url: https://tailscale-services.<tailnet>.ts.net:9443`) is set in `data/hermes/config.yaml`.
 - OpenAI-compatible API (`:8642`) is off by default; enable with `API_SERVER_ENABLED=true`, `API_SERVER_HOST=127.0.0.1`, and `API_SERVER_KEY` in `data/hermes/.env`.
 
 ### Immich (`https://tailscale-services.<tailnet>.ts.net:2443`)
