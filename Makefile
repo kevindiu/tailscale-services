@@ -1,4 +1,4 @@
-.PHONY: help update pull up down restart ps logs serve-status init
+.PHONY: help update pull up down restart ps logs serve-status init sync-golink
 .DEFAULT_GOAL := help
 
 WAIT_TIMEOUT ?= 300
@@ -17,6 +17,7 @@ pull: ## Pull latest Docker images
 
 up: ## Start or update services and wait until healthy
 	docker compose up -d --remove-orphans --wait --wait-timeout $(WAIT_TIMEOUT)
+	$(MAKE) sync-golink
 
 down: ## Stop and remove containers
 	docker compose down
@@ -35,3 +36,6 @@ serve-status: ## Show Tailscale Serve HTTPS routes
 
 init: ## Initialize data/ directories and permissions
 	./scripts/init-volumes.sh
+
+sync-golink: ## Sync Compose golink labels to http://go/
+	./scripts/sync-golink.sh

@@ -104,6 +104,9 @@ services:
     image: adguard/adguardhome:v1.0.2
     container_name: adguardhome
     restart: unless-stopped
+    labels:
+      golink.short: adguard
+      golink.port: "3443"
     network_mode: "service:tailscale"
     environment:
       - TZ=${TZ:-Asia/Tokyo}
@@ -196,6 +199,9 @@ services:
     container_name: hermes
     restart: unless-stopped
     stop_grace_period: 30s
+    labels:
+      golink.short: hermes
+      golink.port: "9443"
     command: gateway run
     networks:
       - hermes-net
@@ -235,6 +241,9 @@ services:
     container_name: immich-server
     restart: unless-stopped
     stop_grace_period: 30s
+    labels:
+      golink.short: immich
+      golink.port: "2443"
     networks:
       - immich-net
       - immich-internal
@@ -376,6 +385,9 @@ services:
     container_name: rclone-manager
     restart: unless-stopped
     stop_grace_period: 30s
+    labels:
+      golink.short: rclone
+      golink.port: "5443"
     networks:
       - rclone-net
     volumes:
@@ -408,6 +420,9 @@ services:
     container_name: moneyeasy
     restart: unless-stopped
     stop_grace_period: 30s
+    labels:
+      golink.short: money
+      golink.port: "8443"
     networks:
       - moneyeasy-net
     volumes:

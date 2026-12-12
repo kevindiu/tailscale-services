@@ -82,7 +82,8 @@ Open the URL in a browser (or Safari **Add to Home Screen** for PWA).
 ### Golink (`http://go/`)
 Joins the tailnet directly via embedded `tsnet` as `go` (reuses `TS_AUTHKEY`, or set a dedicated tagged `GOLINK_TS_AUTHKEY` in `.env`).
 - In [Tailscale Admin → Machines](https://login.tailscale.com/admin/machines), open `...` on `go` → **Disable key expiry** (unless using a tagged key).
-- Open `http://go/` to create shortlinks (e.g. `go/immich`, `go/money`, `go/adguard`, `go/rclone`, `go/hermes`). Persists `tsnet` state and SQLite DB (`golink.db`) in `./data/golink` (runs as UID `65532`; on Linux hosts run `sudo chown 65532:65532 data/golink`).
+- Run `make sync-golink` (also auto-run by `make up` / `make update`) to sync `golink.short` / `golink.port` labels from [`docker-compose.yml`](docker-compose.yml) to `http://go/` without touching manually added links.
+- Persists `tsnet` state and SQLite DB (`golink.db`) in `./data/golink` (runs as UID `65532`; on Linux hosts run `sudo chown 65532:65532 data/golink`).
 
 ## Maintenance & Troubleshooting
 
