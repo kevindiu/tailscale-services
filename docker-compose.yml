@@ -237,7 +237,7 @@ services:
 
   immich-server:
     <<: *default-logging
-    image: ghcr.io/immich-app/immich-server:v3.4.2
+    image: ghcr.io/immich-app/immich-server:v3.4.3
     container_name: immich-server
     restart: unless-stopped
     stop_grace_period: 30s
@@ -279,7 +279,7 @@ services:
 
   immich-machine-learning:
     <<: *default-logging
-    image: ghcr.io/immich-app/immich-machine-learning:v3.4.2
+    image: ghcr.io/immich-app/immich-machine-learning:v3.4.3
     container_name: immich-machine-learning
     restart: unless-stopped
     networks:
