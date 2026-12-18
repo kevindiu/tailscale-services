@@ -19,7 +19,7 @@ services:
       - TS_STATE_DIR=/var/lib/tailscale
       - TS_USERSPACE=false
       - TS_EXTRA_ARGS=${TS_EXTRA_ARGS:---advertise-exit-node}
-      - TS_ACCEPT_DNS=false # Prevents DNS loop deadlock with AdGuard
+      - TS_ACCEPT_DNS=false
       - TS_TAILSCALED_EXTRA_ARGS=--tun=tailscale0 --port=${TAILSCALE_UDP_PORT:-41642}
       - TS_SERVE_CONFIG=/config/serve.json
       - TZ=${TZ:-Asia/Tokyo}
@@ -31,7 +31,7 @@ services:
       - 1.1.1.1
     volumes:
       - ./data/tailscale:/var/lib/tailscale
-      - ./config:/config:ro # Directory mount required for containerboot config watch
+      - ./config:/config:ro
       - /dev/net/tun:/dev/net/tun
     security_opt:
       - no-new-privileges:true
@@ -52,7 +52,6 @@ services:
       - rclone-net
       - moneyeasy-net
     restart: unless-stopped
-    # Check BackendState explicitly (`tailscale status` exits 0 even when logged out)
     healthcheck:
       test: ["CMD-SHELL", "tailscale status --json | grep -q '\"BackendState\":[[:space:]]*\"Running\"' || exit 1"]
       interval: 30s
@@ -82,7 +81,7 @@ services:
     cap_drop:
       - ALL
     cap_add:
-      - NET_BIND_SERVICE # Required to exec /usr/bin/caddy (file cap) under no-new-privileges
+      - NET_BIND_SERVICE
     deploy:
       resources:
         limits:
@@ -351,13 +350,14 @@ services:
       - immich-internal
     shm_size: 128mb
     volumes:
-      - immich-postgres-data:/var/lib/postgresql/data
+      - ./data/immich/postgres:/var/lib/postgresql/data
     environment:
       - TZ=${TZ:-Asia/Tokyo}
       - POSTGRES_USER=${IMMICH_DB_USER:-postgres}
       - POSTGRES_PASSWORD=${IMMICH_DB_PASSWORD:?IMMICH_DB_PASSWORD must be set in .env}
       - POSTGRES_DB=${IMMICH_DB_NAME:-immich}
       - POSTGRES_INITDB_ARGS=--data-checksums
+      - IGNORE_DATABASE_FSTYPE=true
     security_opt:
       - no-new-privileges:true
     cap_drop:
@@ -401,7 +401,6 @@ services:
       - RCLONE_MANAGER_HOST=0.0.0.0
       - PORT=8085
       - RCLONE_MANAGER_DATA_DIR=/config
-      # DELETE journal mode avoids SQLite WAL -shm corruption on OrbStack virtiofs
       - RCLONE_MANAGER_DB_PATH=/config/rclone-manager.db?_pragma=journal_mode(DELETE)&_pragma=busy_timeout(5000)&_pragma=foreign_keys(ON)
       - RCLONE_MANAGER_ADMIN_USER=${RCLONE_MANAGER_ADMIN_USER:-}
       - RCLONE_MANAGER_ADMIN_PASSWORD=${RCLONE_MANAGER_ADMIN_PASSWORD:-}
@@ -494,6 +493,3 @@ networks:
   rclone-net:
   moneyeasy-net:
   golink-net:
-
-volumes:
-  immich-postgres-data:
