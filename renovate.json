@@ -1,13 +1,39 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "extends": ["config:recommended"],
+  "extends": [
+    "config:recommended",
+    "helpers:pinGitHubActionDigests"
+  ],
   "timezone": "Asia/Tokyo",
-  "enabledManagers": ["docker-compose"],
+  "enabledManagers": ["docker-compose", "github-actions"],
   "ignoreUnstable": true,
+  "minimumReleaseAge": "3 days",
+  "minimumReleaseAgeBehaviour": "timestamp-optional",
   "prConcurrentLimit": 0,
   "prHourlyLimit": 0,
-  "labels": ["dependencies", "docker"],
+  "labels": ["dependencies"],
   "packageRules": [
+    {
+      "description": "Label Docker Compose updates",
+      "matchManagers": ["docker-compose"],
+      "addLabels": ["docker"]
+    },
+    {
+      "description": "Label GitHub Actions updates",
+      "matchManagers": ["github-actions"],
+      "addLabels": ["github-actions"]
+    },
+    {
+      "description": "Do not delay updates for own GHCR images",
+      "matchPackageNames": ["ghcr.io/kevindiu/**"],
+      "minimumReleaseAge": null
+    },
+    {
+      "description": "Require Dependency Dashboard approval for major updates",
+      "matchUpdateTypes": ["major"],
+      "dependencyDashboardApproval": true,
+      "addLabels": ["major"]
+    },
     {
       "description": "Track both tag and digest updates for Immich Postgres and Golink",
       "matchPackageNames": [
@@ -15,6 +41,12 @@
         "ghcr.io/tailscale/golink"
       ],
       "pinDigests": true
+    },
+    {
+      "description": "Require Dependency Dashboard approval for Immich Postgres tag changes",
+      "matchPackageNames": ["ghcr.io/immich-app/postgres"],
+      "matchUpdateTypes": ["major", "minor", "patch"],
+      "dependencyDashboardApproval": true
     },
     {
       "description": "Keep Immich server and machine-learning versions in sync",

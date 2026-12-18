@@ -4,7 +4,7 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 DATA_DIR="${ROOT_DIR}/data"
 
-mkdir -p "${DATA_DIR}"/{tailscale,adguard/work,adguard/conf,rustdesk,hermes,immich/library,immich/postgres,immich/model-cache,rclone-manager/restore,moneyeasy,golink}
+mkdir -p "${DATA_DIR}"/{tailscale,adguard/work,adguard/conf,rustdesk,hermes,immich/library,immich/cache,immich/model-cache,rclone-manager/restore,moneyeasy,golink}
 
 # Also create custom IMMICH_UPLOAD_LOCATION if configured in .env
 if [ -f "${ROOT_DIR}/.env" ]; then
