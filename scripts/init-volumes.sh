@@ -4,11 +4,11 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 DATA_DIR="${ROOT_DIR}/data"
 
-mkdir -p "${DATA_DIR}"/{tailscale,adguard/work,adguard/conf,rustdesk,hermes,immich/library,immich/cache,immich/postgres,immich/model-cache,rclone-manager/restore,moneyeasy,golink}
+mkdir -p "${DATA_DIR}"/{tailscale,adguard/work,adguard/conf,rustdesk,hermes,immich/library,immich/cache,immich/model-cache,rclone-manager/restore,moneyeasy,golink}
 
 # Also create custom IMMICH_UPLOAD_LOCATION if configured in .env
 if [ -f "${ROOT_DIR}/.env" ]; then
-  UPLOAD_DIR="$(sed -n 's/^IMMICH_UPLOAD_LOCATION=//p' "${ROOT_DIR}/.env" | tail -n 1 | tr -d '"' | tr -d "'")"
+  UPLOAD_DIR="$(sed -n 's/^IMMICH_UPLOAD_LOCATION=//p' "${ROOT_DIR}/.env" | tail -n 1 | sed -e 's/[[:space:]]*#.*$//' -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' | tr -d '"' | tr -d "'")"
   if [ -n "${UPLOAD_DIR}" ]; then
     case "${UPLOAD_DIR}" in
       /*) mkdir -p "${UPLOAD_DIR}" ;;

@@ -213,9 +213,9 @@ filtering:
 clients:
   runtime_sources:
     whois: true
-    arp: true
+    arp: false
     rdns: true
-    dhcp: true
+    dhcp: false
     hosts: true
   persistent: []
 

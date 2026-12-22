@@ -1,4 +1,4 @@
-.PHONY: help update pull up down restart ps logs serve-status init sync-golink
+.PHONY: help update validate pull up down restart ps logs serve-status init sync-golink
 .DEFAULT_GOAL := help
 
 WAIT_TIMEOUT ?= 300
@@ -6,11 +6,16 @@ WAIT_TIMEOUT ?= 300
 help: ## Show available targets
 	@awk 'BEGIN {FS = ":.*## "} /^[a-zA-Z0-9_-]+:.*## / {printf "  \033[36m%-14s\033[0m %s\n", $$1, $$2}' $(MAKEFILE_LIST)
 
-update: ## Pull latest git commits, pull images, and update the Compose stack
+update: ## Pull latest git commits, validate config, pull images, and update the Compose stack
 	git pull --ff-only
+	$(MAKE) validate
+	$(MAKE) init
 	$(MAKE) pull
 	$(MAKE) up
 	$(MAKE) ps
+
+validate: ## Validate Compose configuration and required .env variables
+	docker compose config -q
 
 pull: ## Pull latest Docker images
 	docker compose pull

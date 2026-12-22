@@ -42,6 +42,7 @@ if cfg_proc.returncode != 0:
 
 compose_cfg = json.loads(cfg_proc.stdout)
 desired: list[tuple[str, str]] = []
+seen: dict[str, str] = {}
 for svc_name, svc in sorted((compose_cfg.get("services") or {}).items()):
     labels = svc.get("labels") or {}
     if isinstance(labels, list):
@@ -60,6 +61,10 @@ for svc_name, svc in sorted((compose_cfg.get("services") or {}).items()):
         path = "/" + path
     target = f"https://{fqdn}{path}" if port == "443" else f"https://{fqdn}:{port}{path}"
     for short in (s.strip() for s in shorts_raw.split(",") if s.strip()):
+        key = short.lower()
+        if key in seen:
+            fail(f"duplicate golink.short '{short}' defined on services '{seen[key]}' and '{svc_name}'")
+        seen[key] = svc_name
         desired.append((short, target))
 
 if not desired:
@@ -69,17 +74,21 @@ if not desired:
 # 3. Wait briefly for golink to be reachable and grab an XSRF token
 xsrf = None
 last_err = ""
-for attempt in range(5):
+for attempt in range(10):
     home = run(["curl", "-fsS", "--max-time", "5", f"{golink_url}/"], check=False)
     if home.returncode == 0:
-        m = re.search(r'name="xsrf"\s+value="([^"]+)"', home.stdout)
+        m = re.search(
+            r'<input\b[^>]*\bname="xsrf"[^>]*\bvalue="([^"]+)"'
+            r'|<input\b[^>]*\bvalue="([^"]+)"[^>]*\bname="xsrf"',
+            home.stdout,
+        )
         if m:
-            xsrf = m.group(1)
+            xsrf = m.group(1) or m.group(2)
             break
         last_err = "XSRF token not found in golink homepage"
     else:
         last_err = home.stderr.strip() or f"curl exited {home.returncode}"
-    if attempt < 4:
+    if attempt < 9:
         time.sleep(3)
 
 if not xsrf:
@@ -88,14 +97,18 @@ if not xsrf:
 # 4. Read existing links so unchanged and manually added links are preserved
 existing: dict[str, str] = {}
 exp = run(["curl", "-fsS", "--max-time", "5", f"{golink_url}/.export"], check=False)
-if exp.returncode == 0:
-    for line in exp.stdout.splitlines():
-        line = line.strip()
-        if not line:
-            continue
+if exp.returncode != 0:
+    fail(f"could not read existing links from {golink_url}/.export: {exp.stderr.strip() or f'curl exited {exp.returncode}'}")
+for line in exp.stdout.splitlines():
+    line = line.strip()
+    if not line:
+        continue
+    try:
         item = json.loads(line)
-        if "Short" in item and "Long" in item:
-            existing[item["Short"].lower()] = item["Long"]
+    except json.JSONDecodeError as exc:
+        fail(f"invalid JSON in {golink_url}/.export response: {exc}")
+    if "Short" in item and "Long" in item:
+        existing[item["Short"].lower()] = item["Long"]
 
 # 5. Upsert each desired shortlink
 print(f"Syncing golink ({golink_url}) -> {fqdn}:")

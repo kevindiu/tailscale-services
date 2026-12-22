@@ -62,11 +62,12 @@ docker compose exec -it hermes hermes model   # List models
 ```
 - `./data/hermes` is `700` owned by UID `10000` (`sudo` required from host).
 - Gateway Webapp is served by `gateway run` when `webapp:` (`enabled: true`, `host: 0.0.0.0`, `port: 9119`, `public_url: https://tailscale-services.<tailnet>.ts.net:9443`) is set in `data/hermes/config.yaml`.
-- OpenAI-compatible API (`:8642`) is off by default; enable with `API_SERVER_ENABLED=true`, `API_SERVER_HOST=127.0.0.1`, and `API_SERVER_KEY` in `data/hermes/.env`.
+- OpenAI-compatible API (`:8642`) is off by default; enable with `API_SERVER_ENABLED=true`, `API_SERVER_HOST=0.0.0.0`, and `API_SERVER_KEY` in `data/hermes/.env` (reachable only inside `hermes-net` until a `Caddyfile` + `serve.json` route is added).
 
 ### Immich (`https://tailscale-services.<tailnet>.ts.net:2443`)
 Open the URL in a browser to create your admin account, then point the Immich mobile app to `https://tailscale-services.<tailnet>.ts.net:2443`.
 - Set `IMMICH_UPLOAD_LOCATION` in `.env` to relocate photo storage (defaults to `./data/immich/library`). Image tags are pinned in [`docker-compose.yml`](docker-compose.yml) and bumped via daily Renovate PRs.
+- Postgres data uses the Docker named volume `immich-postgres-data` (native ext4 safety on OrbStack); Immich's built-in DB backups write to `${IMMICH_UPLOAD_LOCATION}/backups/`, already covered by `rclone-manager` at `/source/immich`.
 - Keep `IMMICH_DB_PASSWORD` and `IMMICH_REDIS_PASSWORD` alphanumeric-only (`A-Za-z0-9`) to avoid URL/auth escaping issues.
 
 ### Rclone Manager (`https://tailscale-services.<tailnet>.ts.net:5443`)
@@ -87,11 +88,9 @@ Joins the tailnet directly via embedded `tsnet` as `go` (reuses `TS_AUTHKEY`, or
 
 ## Maintenance & Troubleshooting
 
-**Update images** (daily [Renovate](.github/workflows/renovate.yml) PRs check all pinned images in `docker-compose.yml`; deploy via Compose so dependents re-attach to `tailscale`'s namespace):
+**Update images** (daily [Renovate](.github/workflows/renovate.yml) PRs check all pinned images in `docker-compose.yml`; `make update` validates config, initializes volume dirs, pulls/updates Compose so dependents re-attach to `tailscale`'s namespace, and runs `make sync-golink`):
 ```bash
-git pull
-docker compose pull
-docker compose up -d --remove-orphans --wait --wait-timeout 300
+make update
 ```
 If a config edit recreates `tailscale`, verify with `docker compose ps` that dependents also recreated.
 
