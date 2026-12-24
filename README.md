@@ -78,7 +78,7 @@ Open the URL in a browser to create your admin account on first visit (or pre-se
 ### MoneyEasy (`https://tailscale-services.<tailnet>.ts.net:8443`)
 Open the URL in a browser (or Safari **Add to Home Screen** for PWA).
 - Optional `.env` settings: `MONEYEASY_APP_PASSWORD` (Web UI login), `MONEYEASY_INGEST_API_KEY` (fixed `X-API-Key` for iOS Shortcuts `/api/v1/ingest/push` & email webhooks `/api/v1/ingest/email`), LLM keys, and `MONEYEASY_IMAP_PASSWORD`.
-- Persists SQLite WAL state in `./data/moneyeasy/moneyeasy.db` (backed up via `rclone-manager` at `/source/data/moneyeasy`).
+- Persists SQLite WAL state in `./data/moneyeasy/moneyeasy.db` (backed up via `rclone-manager` at `/source/moneyeasy`).
 
 ### Golink (`http://go/`)
 Joins the tailnet directly via embedded `tsnet` as `go` (reuses `TS_AUTHKEY`, or set a dedicated tagged `GOLINK_TS_AUTHKEY` in `.env`).

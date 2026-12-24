@@ -1,0 +1,61 @@
+// Tailscale Access Control Policy template (rendered at CI runtime via envsubst).
+// Never hardcode real emails, IPs, or secrets here — supply via GitHub Secrets.
+{
+	"tagOwners": {
+		"tag:services": ["${TS_ADMIN_EMAIL}"]
+	},
+	"grants": [
+		// Admin devices: full access to all UIs, golink, RustDesk, DNS, and Exit Nodes
+		{
+			"src": ["${TS_ADMIN_EMAIL}"],
+			"dst": ["*"],
+			"ip":  ["*"]
+		},
+		// Other tailnet members: own devices only
+		{
+			"src": ["autogroup:member"],
+			"dst": ["autogroup:self"],
+			"ip":  ["*"]
+		},
+		// Other tailnet members: AdGuard DNS (port 53) only — blocks Admin UI (:3443) and all app UIs
+		{
+			"src": ["autogroup:member"],
+			"dst": ["tag:services"],
+			"ip":  ["53"]
+		},
+		// Other tailnet members: internet egress via approved Exit Nodes only (no LAN/host access)
+		{
+			"src": ["autogroup:member"],
+			"dst": ["autogroup:internet"],
+			"ip":  ["*"]
+		}
+	],
+	"ssh": [
+		{
+			"action": "check",
+			"src":    ["autogroup:member"],
+			"dst":    ["autogroup:self"],
+			"users":  ["autogroup:nonroot", "root"]
+		}
+	],
+	"tests": [
+		{
+			"src": "${TS_ADMIN_EMAIL}",
+			"accept": [
+				"tag:services:53",
+				"tag:services:2443",
+				"tag:services:3443",
+				"tag:services:5443",
+				"tag:services:8443",
+				"tag:services:9443"
+			]
+		},
+		{
+			"src": "tag:services",
+			"deny": [
+				"${TS_ADMIN_EMAIL}:22",
+				"${TS_ADMIN_EMAIL}:443"
+			]
+		}
+	]
+}

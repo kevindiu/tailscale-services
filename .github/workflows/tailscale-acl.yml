@@ -1,0 +1,52 @@
+name: Tailscale ACL
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - config/policy.template.hujson
+      - .github/workflows/tailscale-acl.yml
+  pull_request:
+    branches: [main]
+    paths:
+      - config/policy.template.hujson
+      - .github/workflows/tailscale-acl.yml
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: tailscale-acl
+  cancel-in-progress: false
+
+jobs:
+  acl:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+
+      - name: Render policy from template
+        env:
+          TS_ADMIN_EMAIL: ${{ secrets.TS_ADMIN_EMAIL }}
+        run: |
+          if [ -z "${TS_ADMIN_EMAIL}" ]; then
+            echo "::error::Missing required GitHub secret: TS_ADMIN_EMAIL"
+            exit 1
+          fi
+          envsubst '${TS_ADMIN_EMAIL}' < config/policy.template.hujson > "${RUNNER_TEMP}/policy.hujson"
+
+      - name: Sync Tailscale ACL
+        uses: tailscale/gitops-acl-action@5a4a17f5708e9bf96f4ee915a95e9f83c2eebe1a # v1.5.2
+        with:
+          tailnet: ${{ secrets.TS_TAILNET }}
+          oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
+          oauth-secret: ${{ secrets.TS_OAUTH_SECRET }}
+          policy-file: ${{ runner.temp }}/policy.hujson
+          action: ${{ github.event_name == 'pull_request' && 'test' || 'apply' }}
