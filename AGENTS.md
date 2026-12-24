@@ -5,7 +5,7 @@ AI agent instructions and invariants for `tailscale-services`. See [README.md](R
 ## Stack
 
 Network-level services share `tailscale`'s namespace (`network_mode: "service:tailscale"`), while HTTP apps run on isolated per-app Docker bridge networks proxied from `127.0.0.1` via `caddy`:
-- **`tailscale`**: WireGuard mesh, MagicDNS (`tailscale-services`), exit node, and tailnet-only HTTPS proxy (`config/serve.json`). Attached to `hermes-net`, `immich-net`, `rclone-net`, and `moneyeasy-net` (not `immich-internal`).
+- **`tailscale`**: WireGuard mesh, MagicDNS (`tailscale-services`, tagged `tag:services` with zero outbound ACL grants), and tailnet-only HTTPS proxy (`config/serve.json`). Attached to `hermes-net`, `immich-net`, `rclone-net`, and `moneyeasy-net` (not `immich-internal`). Tailnet ACLs are managed via GitOps (`config/policy.template.hujson` + `.github/workflows/tailscale-acl.yml`).
 - **`caddy`**: Read-only internal reverse proxy (`config/Caddyfile`, `admin off`, `auto_https off`) sharing `tailscale`'s namespace; bridges Tailscale Serve (`127.0.0.1`-only) to each isolated app network while preserving forwarded headers.
 - **`adguardhome`**: DNS ad-blocker (`0.0.0.0:53`), loopback Web UI (`127.0.0.1:3000` → HTTPS `:3443`).
 - **`rustdesk-hbbs` / `rustdesk-hbbr`**: Private RustDesk ID & relay (`-k _`, ports `21115–21119`).
@@ -23,7 +23,7 @@ Network-level services share `tailscale`'s namespace (`network_mode: "service:ta
 4. **No host processes:** Hermes runs strictly inside Docker; never use host scripts or `host.docker.internal`.
 5. **Tailnet-only HTTPS:** Keep `"AllowFunnel": false` for every port in `config/serve.json`. Mount `./config:/config:ro` as a directory (not a single file) so `containerboot` watches changes. If binding port `443`, add `NET_BIND_SERVICE` to `tailscale.cap_add`.
 6. **Least privilege:** Every container must keep `no-new-privileges:true`, `cap_drop: ALL`, minimal `cap_add`, memory + `deploy.resources.limits.pids` caps, `<<: *default-logging`, and `TZ=${TZ:-Asia/Tokyo}`.
-7. **Secrets:** Never commit `.env` or `data/`, and never put real secrets in `env.example` or compose defaults.
+7. **Secrets:** Never commit `.env` or `data/`, and never hardcode real secrets, emails, or tailnet IDs in `env.example`, compose defaults, `config/policy.template.hujson`, or `.github/workflows/` (supply CI values via GitHub Secrets).
 
 ## Editing & Ops Gotchas
 
