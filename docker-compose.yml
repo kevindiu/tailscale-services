@@ -105,7 +105,7 @@ services:
 
   adguardhome:
     <<: *default-logging
-    image: adguard/adguardhome:v1.0.2
+    image: adguard/adguardhome:v1.0.3
     container_name: adguardhome
     restart: unless-stopped
     stop_grace_period: 15s
