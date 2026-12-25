@@ -51,6 +51,7 @@ jobs:
       contents: write
       pull-requests: write
       issues: write
+      statuses: write
     steps:
       - name: Run Renovate
         uses: renovatebot/github-action@6207c0d561960041bfbfef7521f6603c895b286a # v48.0.4
