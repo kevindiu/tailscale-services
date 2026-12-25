@@ -23,7 +23,7 @@ users:
     password: "$2y$10$fBzRaX8fNdbNshIjLxwvTu0F6JEX5um/bQg4znQBcgLZWGcINQzWy"
 auth_attempts: 5
 block_auth_min: 15
-http_proxy: ""
+http_proxy: http://egress-guard:3128
 language: ""
 theme: auto
 
@@ -40,6 +40,7 @@ dns:
   upstream_dns:
     # Optional tailnet lookup for non-MagicDNS clients (scope to your suffix, not /ts.net/):
     # - '[/<your-tailnet>.ts.net/]100.100.100.100'
+    - '[/egress-guard/]127.0.0.11' # Docker embedded DNS for http_proxy
     - tls://dns.quad9.net
     - https://dns.quad9.net/dns-query
     - tls://1.1.1.1

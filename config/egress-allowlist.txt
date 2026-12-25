@@ -1,0 +1,32 @@
+# Allowed outbound domains for internal app networks (hermes, rclone-manager, moneyeasy).
+# Leading dot matches the apex domain and all subdomains.
+# Reload after edits: docker compose restart egress-proxy
+
+# LLM APIs (hermes, moneyeasy)
+.openai.com
+.anthropic.com
+.googleapis.com
+.openrouter.ai
+.x.ai
+.deepseek.com
+.groq.com
+
+# Chat channels (hermes)
+api.telegram.org
+.discord.com
+
+# Cloud backup remotes (rclone-manager)
+accounts.google.com
+oauth2.googleapis.com
+.amazonaws.com
+.r2.cloudflarestorage.com
+.backblazeb2.com
+
+# AdGuard Home filter lists
+raw.githubusercontent.com
+# adguardteam.github.io
+
+# Optional additions (uncomment as needed):
+# .dropboxapi.com
+# .github.com
+# .huggingface.co

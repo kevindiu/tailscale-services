@@ -21,6 +21,11 @@
 	reverse_proxy moneyeasy:8086
 }
 
+:8087 {
+	bind 127.0.0.1
+	reverse_proxy egress-guard:8087
+}
+
 :9119 {
 	bind 127.0.0.1
 	reverse_proxy hermes:9119

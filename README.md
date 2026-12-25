@@ -1,15 +1,16 @@
 # tailscale-services
 
-Hardened Docker Compose stack running **Tailscale**, **AdGuard Home**, **RustDesk (`hbbs` + `hbbr`)**, **Hermes AI Agent**, **Immich**, **Rclone Manager**, **MoneyEasy**, and **Golink** inside a private Tailscale WireGuard mesh.
+Hardened Docker Compose stack running **Tailscale**, **AdGuard Home**, **RustDesk (`hbbs` + `hbbr`)**, **Egress Guard**, **Hermes AI Agent**, **Immich**, **Rclone Manager**, **MoneyEasy**, and **Golink** inside a private Tailscale WireGuard mesh.
 
 ## Services
 
-All services run with zero host-exposed app ports (only `41642/udp` is published to pin WireGuard without colliding with a host `tailscaled` on `41641`). Network-layer services (`adguardhome`, `rustdesk-*`, and `caddy`) share `network_mode: "service:tailscale"`, while HTTP apps (`hermes`, `immich-server`, `rclone-manager`, `moneyeasy`) run on isolated per-app Docker bridge networks with no `tailscale0` access. Tailscale Serve terminates tailnet-only HTTPS via [`config/serve.json`](config/serve.json) and proxies through [`config/Caddyfile`](config/Caddyfile) to each app network; Immich's DB and authenticated Valkey run on `immich-internal` (`internal: true`), reachable only by `immich-server`.
+All services run with zero host-exposed app ports (only `41642/udp` is published to pin WireGuard without colliding with a host `tailscaled` on `41641`). Network-layer services (`adguardhome`, `rustdesk-*`, and `caddy`) share `network_mode: "service:tailscale"`, with [`scripts/tailscale-entrypoint.sh`](scripts/tailscale-entrypoint.sh) enforcing per-UID `iptables`/`ip6tables` egress rules for `rustdesk-*` (UID `10001`: `lo` + `tailscale0` only), `caddy` (UID `10002`: `lo` + RFC1918 bridges only), and `adguardhome` (UID `10003`: `lo`, `tailscale0`, fixed Quad9/Cloudflare DNS IPs, and `egress-guard:3128` for filter-list updates). HTTP apps (`hermes`, `immich-server`, `rclone-manager`, `moneyeasy`) run on `internal: true` per-app Docker bridge networks with no `tailscale0` access and no direct internet route. `hermes`, `rclone-manager`, and `moneyeasy` reach allowlisted domains only via `egress-guard`; `immich-net` stays air-gapped. Tailscale Serve terminates tailnet-only HTTPS via [`config/serve.json`](config/serve.json) and proxies through [`config/Caddyfile`](config/Caddyfile) to each app network; Immich's DB and authenticated Valkey run on `immich-internal` (`internal: true`), reachable only by `immich-server`.
 
 | Service | Purpose | Tailnet Ports | Limits |
 | :--- | :--- | :--- | :--- |
-| **`tailscale`** | WireGuard mesh, Exit Node, HTTPS Serve | `41642/udp` *(host)*, `2443`/`3443`/`5443`/`8443`/`9443` (HTTPS) | 512M / 256 PIDs |
+| **`tailscale`** | WireGuard mesh, Exit Node, HTTPS Serve | `41642/udp` *(host)*, `2443`/`3443`/`5443`/`7443`/`8443`/`9443` (HTTPS) | 512M / 256 PIDs |
 | **`caddy`** | Internal loopback-to-bridge HTTP proxy | *(loopback only)* | 128M / 128 PIDs |
+| **`egress-guard`** | Allowlisted egress proxy & live Web UI (Rust + SQLite) | `7443` (HTTPS UI, `go/egress`), `:3128` *(internal)* | 128M / 128 PIDs |
 | **`adguardhome`** | Ad-blocking DNS (DoH/DoT/H3 + DNSSEC) | `53` (DNS), `3443` (HTTPS UI) | 1.5G / 256 PIDs |
 | **`rustdesk-hbbs` / `hbbr`** | Private RustDesk ID & relay (`-k _`) | `21115–21119` | 256M / 256 PIDs each |
 | **`hermes`** | Containerized Hermes AI Agent + UI | `9443` (HTTPS, Basic Auth) | 2G / 1024 PIDs |
@@ -46,12 +47,21 @@ htpasswd -nBC 10 "" | sed 's/^://'   # replace default password hash in AdGuardH
 docker compose start adguardhome
 ```
 > Always `docker compose stop adguardhome` before editing `data/adguard/conf/AdGuardHome.yaml` or AdGuard will overwrite it on exit.
+> Filter-list updates route through `egress-guard:3128`; allow `raw.githubusercontent.com` (seeded on fresh DBs via [`config/egress-allowlist.txt`](config/egress-allowlist.txt)) in the `egress-guard` Web UI (`http://go/egress`) when enabling new lists on an existing DB.
 
 ### RustDesk
 Get the server key with `cat data/rustdesk/id_ed25519.pub`, then set in your client (**Settings → Network → ID/Relay Server**):
 - **ID Server:** `tailscale-services` (or `<TAILSCALE_IP>`)
 - **Relay Server:** `<TAILSCALE_IP>:21117`
 - **Key:** contents of `id_ed25519.pub`
+
+### Egress Guard (`https://tailscale-services.<tailnet>.ts.net:7443` / `http://go/egress`)
+HTTP apps on `internal: true` networks (`hermes`, `rclone-manager`, `moneyeasy`) reach the internet only through `egress-guard` ([`ghcr.io/kevindiu/egress-guard`](https://github.com/kevindiu/egress-guard)), which enforces a hot-reloaded domain allowlist, blocks private/LAN/tailnet CIDRs, and provides a live traffic monitor with one-click Allow.
+- On first startup with an empty DB, rules are seeded from [`config/egress-allowlist.txt`](config/egress-allowlist.txt).
+- Set `EGRESS_GUARD_PASSWORD` (and optionally `EGRESS_GUARD_SESSION_SECRET`) in `.env` — internal app containers share its bridge networks, so the UI must stay password-protected.
+- Persists SQLite (`DELETE` journal mode) in `./data/egress-guard` (UID `65532`, backed up via `rclone-manager` at `/source/egress-guard`).
+- `immich-net` has no proxy and stays fully air-gapped (download ML models before locking down or temporarily attach egress if updating models/geodata).
+- MoneyEasy IMAP polling (`:993`) bypasses HTTP proxies; if you enable `IMAP_PASSWORD`, `moneyeasy-net` requires direct egress instead of `internal: true`.
 
 ### Hermes (`https://tailscale-services.<tailnet>.ts.net:9443`)
 Sign in with `admin` and `HERMES_DASHBOARD_PASSWORD`.
@@ -87,6 +97,8 @@ Joins the tailnet directly via embedded `tsnet` as `go` (reuses `TS_AUTHKEY`, or
 - Persists `tsnet` state and SQLite DB (`golink.db`) in `./data/golink` (runs as UID `65532`; on Linux hosts run `sudo chown 65532:65532 data/golink`).
 
 ## Maintenance & Troubleshooting
+
+**Security CI:** [`.github/workflows/security.yml`](.github/workflows/security.yml) runs **Gitleaks** (secret scanning) and **Trivy** (`config` and `image` scans for `HIGH`/`CRITICAL` issues) on pushes to `main`, PRs, and a daily schedule.
 
 **Update images** (daily [Renovate](.github/workflows/renovate.yml) PRs check all pinned images in `docker-compose.yml`; `make update` validates config, initializes volume dirs, pulls/updates Compose so dependents re-attach to `tailscale`'s namespace, and runs `make sync-golink`):
 ```bash
