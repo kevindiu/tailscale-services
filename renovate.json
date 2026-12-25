@@ -45,7 +45,8 @@
     {
       "description": "Require Dependency Dashboard approval for Immich Postgres tag changes",
       "matchPackageNames": ["ghcr.io/immich-app/postgres"],
-      "matchUpdateTypes": ["major", "minor", "patch"],
+      "versioning": "regex:^(?<major>\\d+)-vectorchord(?<minor>\\d+)\\.(?<patch>\\d+)\\.(?<build>\\d+)$",
+      "matchUpdateTypes": ["major", "minor", "patch", "bump"],
       "dependencyDashboardApproval": true
     },
     {
