@@ -35,17 +35,22 @@
       "addLabels": ["major"]
     },
     {
-      "description": "Track both tag and digest updates for Immich Postgres and Golink",
+      "description": "Track both tag and digest updates for Immich Postgres, Golink, and Egress Guard",
       "matchPackageNames": [
         "ghcr.io/immich-app/postgres",
-        "ghcr.io/tailscale/golink"
+        "ghcr.io/tailscale/golink",
+        "ghcr.io/kevindiu/egress-guard"
       ],
       "pinDigests": true
     },
     {
+      "description": "Parse Immich Postgres vectorchord tags for version ordering",
+      "matchPackageNames": ["ghcr.io/immich-app/postgres"],
+      "versioning": "regex:^(?<major>\\d+)-vectorchord(?<minor>\\d+)\\.(?<patch>\\d+)\\.(?<build>\\d+)$"
+    },
+    {
       "description": "Require Dependency Dashboard approval for Immich Postgres tag changes",
       "matchPackageNames": ["ghcr.io/immich-app/postgres"],
-      "versioning": "regex:^(?<major>\\d+)-vectorchord(?<minor>\\d+)\\.(?<patch>\\d+)\\.(?<build>\\d+)$",
       "matchUpdateTypes": ["major", "minor", "patch", "bump"],
       "dependencyDashboardApproval": true
     },

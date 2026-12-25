@@ -1,6 +1,16 @@
 name: Renovate
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - renovate.json
+      - .github/workflows/renovate.yml
+  pull_request:
+    branches: [main]
+    paths:
+      - renovate.json
+      - .github/workflows/renovate.yml
   schedule:
     # Daily at 09:17 Asia/Tokyo (00:17 UTC, offset from :00 peak congestion)
     - cron: '17 0 * * *'
@@ -9,11 +19,32 @@ on:
 permissions: {}
 
 concurrency:
-  group: renovate
+  group: renovate-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Validate Renovate config
+        run: |
+          docker run --rm \
+            -v "${GITHUB_WORKSPACE}/renovate.json:/tmp/renovate.json:ro" \
+            --entrypoint renovate-config-validator \
+            ghcr.io/renovatebot/renovate:45 \
+            --strict /tmp/renovate.json
+
   renovate:
+    needs: validate
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
