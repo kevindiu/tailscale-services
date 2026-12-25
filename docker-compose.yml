@@ -438,7 +438,7 @@ services:
 
   rclone-manager:
     <<: *default-logging
-    image: ghcr.io/kevindiu/rclone-manager:v1.0.7
+    image: ghcr.io/kevindiu/rclone-manager:v1.0.10
     container_name: rclone-manager
     restart: unless-stopped
     stop_grace_period: 30s
