@@ -241,7 +241,7 @@ services:
 
   hermes:
     <<: *default-logging
-    image: nousresearch/hermes-agent:v1.0.7
+    image: nousresearch/hermes-agent:v1.0.8
     container_name: hermes
     restart: unless-stopped
     stop_grace_period: 30s
