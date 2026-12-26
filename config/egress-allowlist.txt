@@ -26,7 +26,10 @@ oauth2.googleapis.com
 raw.githubusercontent.com
 # adguardteam.github.io
 
+# Immich ML model downloads (immich-machine-learning)
+.huggingface.co
+.hf.co
+
 # Optional additions (uncomment as needed):
 # .dropboxapi.com
 # .github.com
-# .huggingface.co

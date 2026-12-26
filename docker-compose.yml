@@ -211,6 +211,7 @@ services:
       - hermes-net
       - rclone-net
       - moneyeasy-net
+      - immich-ml-egress-net
     dns:
       - 9.9.9.10
       - 1.1.1.1
@@ -340,10 +341,20 @@ services:
     restart: unless-stopped
     networks:
       - immich-net
+      - immich-ml-egress-net # Dedicated proxy-only network for HuggingFace model downloads
     volumes:
       - ./data/immich/model-cache:/cache
     environment:
       - TZ=${TZ:-Asia/Tokyo}
+      - HTTP_PROXY=http://egress-guard:3128
+      - HTTPS_PROXY=http://egress-guard:3128
+      - NO_PROXY=localhost,127.0.0.1,immich-server
+      - http_proxy=http://egress-guard:3128
+      - https_proxy=http://egress-guard:3128
+      - no_proxy=localhost,127.0.0.1,immich-server
+    depends_on:
+      egress-guard:
+        condition: service_healthy
     security_opt:
       - no-new-privileges:true
     cap_drop:
@@ -571,6 +582,8 @@ networks:
   hermes-net:
     internal: true
   immich-net:
+    internal: true
+  immich-ml-egress-net:
     internal: true
   immich-internal:
     internal: true
