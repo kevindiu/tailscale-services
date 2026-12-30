@@ -198,7 +198,7 @@ services:
 
   egress-guard:
     <<: *default-logging
-    image: ghcr.io/kevindiu/egress-guard:main@sha256:7747e63ebdc4cc19566d4d4fcc12a8ba3e8ddddc4ca4a479440a3706924d0572
+    image: ghcr.io/kevindiu/egress-guard:main@sha256:0b4175d43154289d0e0951ac02ba3a27457fc14219f5142a9281b0598679ccfe
     container_name: egress-guard
     restart: unless-stopped
     stop_grace_period: 30s
