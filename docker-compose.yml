@@ -237,7 +237,7 @@ services:
 
   hermes:
     <<: [*default-logging, *hardened]
-    image: nousresearch/hermes-agent:v1.1.1
+    image: nousresearch/hermes-agent:v1.1.2
     container_name: hermes
     stop_grace_period: 30s
     labels:
