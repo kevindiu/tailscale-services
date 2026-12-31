@@ -1,13 +1,34 @@
 #!/bin/sh
 set -eu
 
-# Enforce per-UID egress restrictions inside tailscale's shared network namespace
-# so co-located services cannot leak via the external route (tailscale-net).
+# Enforce per-UID egress and app-bridge ingress restrictions inside tailscale's
+# shared network namespace:
+#   INPUT (APP_BRIDGE_INPUT): block NEW inbound connections from internal app
+#     bridges (seals AdGuard :53 DNS-exfil bypass and RustDesk :21115-21119)
 #   UID 10001 (rustdesk-hbbs / rustdesk-hbbr): loopback + tailscale0 only
 #   UID 10002 (caddy): loopback + internal bridge backend ports only (blocks external/LAN route)
 #   UID 10003 (adguardhome): loopback + tailscale0 + internal egress-guard:3128 + fixed DNS upstreams
 
 EXT_IF="$(ip route show default 2>/dev/null | awk '{print $5; exit}' || true)"
+EXT_IF6="$(ip -6 route show default 2>/dev/null | awk '{print $5; exit}' || true)"
+EXT_IF6="${EXT_IF6:-$EXT_IF}"
+
+apply_app_bridge_input_rules() {
+  cmd="$1"
+  ext_if="$2"
+  chain="APP_BRIDGE_INPUT"
+  "$cmd" -N "$chain" 2>/dev/null || true
+  "$cmd" -F "$chain"
+  "$cmd" -A "$chain" -i lo -j RETURN
+  "$cmd" -A "$chain" -i tailscale0 -j RETURN
+  if [ -n "$ext_if" ]; then
+    "$cmd" -A "$chain" -i "$ext_if" -j RETURN
+  fi
+  "$cmd" -A "$chain" -m conntrack --ctstate ESTABLISHED,RELATED -j RETURN
+  "$cmd" -A "$chain" -j REJECT
+  "$cmd" -C INPUT -j "$chain" 2>/dev/null \
+    || "$cmd" -A INPUT -j "$chain"
+}
 
 apply_rustdesk_rules() {
   cmd="$1"
@@ -98,6 +119,8 @@ apply_adguard_v6_rules() {
     || ip6tables -A OUTPUT -m owner --uid-owner 10003 -j "$chain"
 }
 
+apply_app_bridge_input_rules iptables "$EXT_IF"
+apply_app_bridge_input_rules ip6tables "$EXT_IF6"
 apply_rustdesk_rules iptables
 apply_rustdesk_rules ip6tables
 apply_caddy_v4_rules

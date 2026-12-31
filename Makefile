@@ -1,4 +1,4 @@
-.PHONY: help update validate pull up down restart ps logs serve-status init sync-golink prune
+.PHONY: help update validate pull up down restart ps logs serve-status init sync-golink prune watchdog-install watchdog-uninstall watchdog-status
 .DEFAULT_GOAL := help
 
 WAIT_TIMEOUT ?= 300
@@ -48,3 +48,12 @@ sync-golink: ## Sync Compose golink labels to http://go/
 prune: ## Remove unused Docker images and build cache (preserves volumes)
 	docker image prune -af
 	docker builder prune -f
+
+watchdog-install: ## Install macOS launchd watchdog for tailscale & adguardhome auto-recovery
+	./scripts/watchdog.sh --install
+
+watchdog-uninstall: ## Remove macOS launchd watchdog
+	./scripts/watchdog.sh --uninstall
+
+watchdog-status: ## Show launchd watchdog status and recent log
+	./scripts/watchdog.sh --status

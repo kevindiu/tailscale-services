@@ -4,7 +4,7 @@ Hardened Docker Compose stack running **Tailscale**, **AdGuard Home**, **RustDes
 
 ## Services
 
-All services run with zero host-exposed app ports (only `41642/udp` is published to pin WireGuard without colliding with a host `tailscaled` on `41641`). Network-layer services (`adguardhome`, `rustdesk-*`, and `caddy`) share `network_mode: "service:tailscale"`, with [`scripts/tailscale-entrypoint.sh`](scripts/tailscale-entrypoint.sh) enforcing per-UID `iptables`/`ip6tables` egress rules for `rustdesk-*` (UID `10001`: `lo` + `tailscale0` only), `caddy` (UID `10002`: `lo` + internal bridge backend ports only, blocking `tailscale0` and external/LAN egress), and `adguardhome` (UID `10003`: `lo`, `tailscale0`, fixed Quad9/Cloudflare DNS IPs, and internal `egress-guard:3128` for filter-list updates). HTTP apps (`hermes`, `immich-server`, `rclone-manager`, `moneyeasy`) run on `internal: true` per-app Docker bridge networks with no `tailscale0` access and no direct internet route. `hermes`, `rclone-manager`, and `moneyeasy` reach allowlisted domains only via `egress-guard`; `immich-server` stays air-gapped on `immich-net`, while `immich-machine-learning` reaches HuggingFace model downloads via `immich-ml-egress-net` → `egress-guard`. Tailscale Serve terminates tailnet-only HTTPS via [`config/serve.json`](config/serve.json) and proxies through [`config/Caddyfile`](config/Caddyfile) to each app network; Immich's DB and authenticated Valkey run on `immich-internal` (`internal: true`), reachable only by `immich-server`.
+All services run with zero host-exposed app ports (only `41642/udp` is published to pin WireGuard without colliding with a host `tailscaled` on `41641`). Network-layer services (`adguardhome`, `rustdesk-*`, and `caddy`) share `network_mode: "service:tailscale"`, with [`scripts/tailscale-entrypoint.sh`](scripts/tailscale-entrypoint.sh) enforcing `APP_BRIDGE_INPUT` ingress rules (blocking NEW inbound connections from internal app bridges so apps cannot reach AdGuard `:53` or RustDesk) plus per-UID `iptables`/`ip6tables` egress rules for `rustdesk-*` (UID `10001`: `lo` + `tailscale0` only), `caddy` (UID `10002`: `lo` + internal bridge backend ports only, blocking `tailscale0` and external/LAN egress), and `adguardhome` (UID `10003`: `lo`, `tailscale0`, fixed Quad9/Cloudflare DNS IPs, and internal `egress-guard:3128` for filter-list updates). HTTP apps (`hermes`, `immich-server`, `rclone-manager`, `moneyeasy`) run on `internal: true` per-app Docker bridge networks with no `tailscale0` access and no direct internet route. `hermes`, `rclone-manager`, and `moneyeasy` reach allowlisted domains only via `egress-guard`; `immich-server` stays air-gapped on `immich-net`, while `immich-machine-learning` reaches HuggingFace model downloads via `immich-ml-egress-net` → `egress-guard`. Tailscale Serve terminates tailnet-only HTTPS via [`config/serve.json`](config/serve.json) and proxies through [`config/Caddyfile`](config/Caddyfile) to each app network; Immich's DB and authenticated Valkey run on `immich-internal` (`internal: true`), reachable only by `immich-server`.
 
 | Service | Purpose | Tailnet Ports | Limits |
 | :--- | :--- | :--- | :--- |
@@ -92,7 +92,7 @@ Open the URL in a browser (or Safari **Add to Home Screen** for PWA).
 
 ### Golink (`http://go/`)
 Joins the tailnet directly via embedded `tsnet` as `go` (reuses `TS_AUTHKEY`, or set a dedicated tagged `GOLINK_TS_AUTHKEY` in `.env`).
-- In [Tailscale Admin → Machines](https://login.tailscale.com/admin/machines), open `...` on `go` → **Disable key expiry** (unless using a tagged key).
+- In [Tailscale Admin → Machines](https://login.tailscale.com/admin/machines), open `...` on `go` → **Edit ACL tags** → assign `tag:services` (zero outbound tailnet grants, disables key expiry automatically).
 - Run `make sync-golink` (also auto-run by `make up` / `make update`) to sync `golink.short` / `golink.port` labels from [`docker-compose.yml`](docker-compose.yml) to `http://go/` without touching manually added links.
 - Persists `tsnet` state and SQLite DB (`golink.db`) in `./data/golink` (runs as UID `65532`; on Linux hosts run `sudo chown 65532:65532 data/golink`).
 
@@ -106,6 +106,12 @@ make update
 make prune   # optional: remove unused old images and build cache
 ```
 If a config edit recreates `tailscale`, verify with `docker compose ps` that dependents also recreated.
+
+**Auto-recovery watchdog (macOS `launchd`, no Docker socket in containers):**
+```bash
+make watchdog-install   # Checks tailscale + shared-namespace services every 60s
+make watchdog-status    # Check LaunchAgent state and recent recovery log
+```
 
 **Apple devices not blocking ads:**
 1. Turn off **iCloud Private Relay** (Settings → Apple Account → iCloud).
