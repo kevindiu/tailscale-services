@@ -58,9 +58,9 @@ Get the server key with `cat data/rustdesk/id_ed25519.pub`, then set in your cli
 - **Key:** contents of `id_ed25519.pub`
 
 ### Egress Guard (`https://tailscale-services.<tailnet>.ts.net:7443` / `http://go/egress`)
-HTTP apps on `internal: true` networks (`hermes`, `rclone-manager`, `moneyeasy`) reach the internet only through `egress-guard` ([`ghcr.io/kevindiu/egress-guard`](https://github.com/kevindiu/egress-guard)), which enforces a hot-reloaded domain allowlist, blocks private/LAN/tailnet CIDRs, and provides a live traffic monitor with one-click Allow.
-- On first startup with an empty DB, rules are seeded from [`config/egress-allowlist.txt`](config/egress-allowlist.txt).
-- Set `EGRESS_GUARD_PASSWORD` (and optionally `EGRESS_GUARD_SESSION_SECRET`) in `.env` — internal app containers share its bridge networks, so the UI must stay password-protected.
+HTTP apps on `internal: true` networks (`hermes`, `rclone-manager`, `moneyeasy`) reach the internet only through `egress-guard` ([`ghcr.io/kevindiu/egress-guard`](https://github.com/kevindiu/egress-guard)), which enforces a hot-reloaded per-service domain allowlist, blocks private/LAN/tailnet CIDRs, and provides a live traffic monitor with one-click per-client Allow.
+- On first startup with an empty DB, scoped rules are seeded from [`config/egress-allowlist.txt`](config/egress-allowlist.txt).
+- Admin UI (`:8087`) is restricted via `ADMIN_ALLOWED_CIDRS=172.30.0.0/24` to the dedicated `egress-admin-net` bridge (Caddy connects via `egress-guard-admin:8087`; app containers on other bridges receive `403`). Keep `EGRESS_GUARD_PASSWORD` set as defense-in-depth.
 - Persists SQLite (`DELETE` journal mode) in `./data/egress-guard` (UID `65532`, backed up via `rclone-manager` at `/source/data/egress-guard`).
 - `immich-server` has no proxy and stays fully air-gapped on `immich-net`; `immich-machine-learning` reaches HuggingFace model downloads via `immich-ml-egress-net` → `egress-guard` (allow `.huggingface.co` and `.hf.co` in `http://go/egress` on existing DBs).
 - MoneyEasy IMAP polling (`:993`) bypasses HTTP proxies; if you enable `IMAP_PASSWORD`, `moneyeasy-net` requires direct egress instead of `internal: true`.

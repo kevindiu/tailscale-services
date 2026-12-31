@@ -1,36 +1,35 @@
-# Allowed outbound domains via egress-guard (hermes, rclone-manager, moneyeasy, adguardhome, immich-machine-learning).
-# Leading dot matches the apex domain and all subdomains.
-# Seeded into egress-guard's SQLite DB on first startup (empty DB).
+# Per-service outbound domain allowlist seeded into egress-guard's SQLite DB on first startup (empty DB).
+# Leading dot matches the apex domain and all subdomains; prefix `client:` (or `c1,c2:`) scopes per service.
 # Manage live rules in the Web UI (http://go/egress) — changes hot-reload without restarting.
 
 # LLM APIs (hermes, moneyeasy)
-.openai.com
-.anthropic.com
-.googleapis.com
-.openrouter.ai
-.x.ai
-.deepseek.com
-.groq.com
+hermes,moneyeasy:.openai.com
+hermes,moneyeasy:.anthropic.com
+hermes,moneyeasy:.googleapis.com
+hermes:.openrouter.ai
+hermes:.x.ai
+hermes:.deepseek.com
+hermes:.groq.com
 
 # Chat channels (hermes, moneyeasy)
-api.telegram.org
-.discord.com
+hermes,moneyeasy:api.telegram.org
+hermes:.discord.com
 
 # Cloud backup remotes (rclone-manager)
-accounts.google.com
-oauth2.googleapis.com
-.amazonaws.com
-.r2.cloudflarestorage.com
-.backblazeb2.com
+rclone-manager:accounts.google.com
+rclone-manager:oauth2.googleapis.com
+rclone-manager:.amazonaws.com
+rclone-manager:.r2.cloudflarestorage.com
+rclone-manager:.backblazeb2.com
 
-# AdGuard Home filter lists
-raw.githubusercontent.com
-# adguardteam.github.io
+# AdGuard Home filter lists (shares tailscale's network namespace -> resolves as `tailscale`)
+tailscale:raw.githubusercontent.com
+# tailscale:adguardteam.github.io
 
 # Immich ML model downloads (immich-machine-learning)
-.huggingface.co
-.hf.co
+immich-machine-learning:.huggingface.co
+immich-machine-learning:.hf.co
 
 # Optional additions (uncomment as needed):
-# .dropboxapi.com
-# .github.com
+# rclone-manager:.dropboxapi.com
+# hermes:.github.com

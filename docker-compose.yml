@@ -61,6 +61,7 @@ services:
           pids: 256
     networks:
       - tailscale-net # External route so tailscale keeps internet once app networks are internal
+      - egress-admin-net # Dedicated internal bridge for Caddy -> egress-guard-admin:8087
       - hermes-net
       - immich-net
       - rclone-net
@@ -198,7 +199,7 @@ services:
 
   egress-guard:
     <<: [*default-logging, *hardened]
-    image: ghcr.io/kevindiu/egress-guard:main@sha256:6fa919ea3e0ac665994318008693772fab22703a78afe877e875b885d86bfdfb
+    image: ghcr.io/kevindiu/egress-guard:main@sha256:f451f5209a5100b9e169af728e22c94ba6f3466ee8390096af83808b90ffc5f1
     container_name: egress-guard
     stop_grace_period: 30s
     read_only: true
@@ -206,11 +207,14 @@ services:
       golink.short: egress
       golink.port: "7443"
     networks:
-      - egress-net
-      - hermes-net
-      - rclone-net
-      - moneyeasy-net
-      - immich-ml-egress-net
+      egress-net:
+      egress-admin-net:
+        aliases:
+          - egress-guard-admin # Dedicated alias avoids multi-network DNS round-robin from Caddy
+      hermes-net:
+      rclone-net:
+      moneyeasy-net:
+      immich-ml-egress-net:
     dns:
       - 9.9.9.10
       - 1.1.1.1
@@ -221,6 +225,7 @@ services:
       - TZ=${TZ:-Asia/Tokyo}
       - PROXY_PORT=3128
       - ADMIN_PORT=8087
+      - ADMIN_ALLOWED_CIDRS=172.30.0.0/24
       - DB_PATH=/data/egress-guard.db
       - APP_PASSWORD=${EGRESS_GUARD_PASSWORD:-}
       - SESSION_SECRET=${EGRESS_GUARD_SESSION_SECRET:-}
@@ -519,6 +524,11 @@ services:
 networks:
   tailscale-net:
   egress-net:
+  egress-admin-net:
+    internal: true
+    ipam:
+      config:
+        - subnet: 172.30.0.0/24
   hermes-net:
     internal: true
   immich-net:
