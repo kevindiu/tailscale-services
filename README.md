@@ -41,7 +41,7 @@ Hardened Docker Compose stack running **Tailscale**, **AdGuard Home**, **RustDes
 ## Service Setup
 
 ### AdGuard Home (`https://tailscale-services.<tailnet>.ts.net:3443`)
-Restore [`AdGuardHome.template.yaml`](AdGuardHome.template.yaml) (pre-tuned with Quad9/Cloudflare DoH+DoT, DNSSEC, 16 MB optimistic cache, Tailscale IPv4/IPv6 PTR, HaGeZi Multi PRO++, and HaGeZi TIF Full; default login `admin`/`admin`), or complete the wizard *(if using the wizard, set Admin Web Interface to `127.0.0.1` port `3000` — the default `0.0.0.0:80` breaks `:3443` and exposes plain HTTP)*:
+Restore [`AdGuardHome.template.yaml`](AdGuardHome.template.yaml) (pre-tuned with Cloudflare/Quad9 DoT+DoH load balancing, DNSSEC, 32 MB optimistic cache, Tailscale IPv4/IPv6 PTR, HaGeZi Multi PRO++, and HaGeZi TIF Full; default login `admin`/`admin`), or complete the wizard *(if using the wizard, set Admin Web Interface to `127.0.0.1` port `3000` — the default `0.0.0.0:80` breaks `:3443` and exposes plain HTTP)*:
 ```bash
 docker compose stop adguardhome
 cp AdGuardHome.template.yaml data/adguard/conf/AdGuardHome.yaml

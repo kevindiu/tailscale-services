@@ -14,9 +14,10 @@
   "labels": ["dependencies"],
   "packageRules": [
     {
-      "description": "Label Docker Compose updates",
+      "description": "Label and digest-pin all Docker Compose images",
       "matchManagers": ["docker-compose"],
-      "addLabels": ["docker"]
+      "addLabels": ["docker"],
+      "pinDigests": true
     },
     {
       "description": "Label GitHub Actions updates",
@@ -33,15 +34,6 @@
       "matchUpdateTypes": ["major"],
       "dependencyDashboardApproval": true,
       "addLabels": ["major"]
-    },
-    {
-      "description": "Track both tag and digest updates for Immich Postgres, Golink, and Egress Guard",
-      "matchPackageNames": [
-        "ghcr.io/immich-app/postgres",
-        "ghcr.io/tailscale/golink",
-        "ghcr.io/kevindiu/egress-guard"
-      ],
-      "pinDigests": true
     },
     {
       "description": "Parse Immich Postgres vectorchord tags for version ordering",

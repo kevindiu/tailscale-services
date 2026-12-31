@@ -41,6 +41,8 @@ dns:
     # Optional tailnet lookup for non-MagicDNS clients (scope to your suffix, not /ts.net/):
     # - '[/<your-tailnet>.ts.net/]100.100.100.100'
     - '[/egress-guard/]127.0.0.11' # Docker embedded DNS for http_proxy
+    - tls://1.1.1.1
+    - https://cloudflare-dns.com/dns-query
     - https://dns.quad9.net/dns-query
     - tls://dns.quad9.net
   upstream_dns_file: ""
@@ -54,8 +56,8 @@ dns:
     - 2606:4700:4700::1111
     - 2606:4700:4700::1001
   fallback_dns:
-    - tls://1.1.1.1
-    - https://cloudflare-dns.com/dns-query
+    - tls://1.0.0.1
+    - tls://9.9.9.9
   upstream_mode: load_balance
   fastest_timeout: 1s
   allowed_clients: []
@@ -68,7 +70,7 @@ dns:
     - 127.0.0.0/8
     - ::1/128
   cache_enabled: true
-  cache_size: 16777216
+  cache_size: 33554432
   cache_ttl_min: 0
   cache_ttl_max: 0
   cache_optimistic: true

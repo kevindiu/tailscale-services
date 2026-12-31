@@ -410,6 +410,9 @@ services:
     image: ghcr.io/kevindiu/rclone-manager:v1.0.10
     container_name: rclone-manager
     stop_grace_period: 30s
+    read_only: true
+    tmpfs:
+      - /tmp:size=64M,uid=1000,gid=1000
     labels:
       golink.short: rclone
       golink.port: "5443"
@@ -450,6 +453,9 @@ services:
     image: ghcr.io/kevindiu/moneyeasy:v0.3.8
     container_name: moneyeasy
     stop_grace_period: 30s
+    read_only: true
+    tmpfs:
+      - /tmp:size=32M,uid=10001,gid=10001
     labels:
       golink.short: money
       golink.port: "8443"

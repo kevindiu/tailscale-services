@@ -6,27 +6,41 @@
 	}
 }
 
+(common) {
+	encode zstd gzip
+	header {
+		?X-Content-Type-Options "nosniff"
+		?Referrer-Policy "no-referrer"
+		?X-Frame-Options "SAMEORIGIN"
+	}
+}
+
 :2283 {
 	bind 127.0.0.1
+	import common
 	reverse_proxy immich-server:2283
 }
 
 :8085 {
 	bind 127.0.0.1
+	import common
 	reverse_proxy rclone-manager:8085
 }
 
 :8086 {
 	bind 127.0.0.1
+	import common
 	reverse_proxy moneyeasy:8086
 }
 
 :8087 {
 	bind 127.0.0.1
+	import common
 	reverse_proxy egress-guard:8087
 }
 
 :9119 {
 	bind 127.0.0.1
+	import common
 	reverse_proxy hermes:9119
 }
