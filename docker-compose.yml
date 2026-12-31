@@ -198,7 +198,7 @@ services:
 
   egress-guard:
     <<: [*default-logging, *hardened]
-    image: ghcr.io/kevindiu/egress-guard:main@sha256:0b4175d43154289d0e0951ac02ba3a27457fc14219f5142a9281b0598679ccfe
+    image: ghcr.io/kevindiu/egress-guard:main@sha256:6fa919ea3e0ac665994318008693772fab22703a78afe877e875b885d86bfdfb
     container_name: egress-guard
     stop_grace_period: 30s
     read_only: true
