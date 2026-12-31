@@ -25,7 +25,7 @@ x-egress-proxy-env: &egress-proxy-env
 services:
   tailscale:
     <<: [*default-logging, *hardened]
-    image: tailscale/tailscale:v1.106.6
+    image: tailscale/tailscale:v1.106.6@sha256:b6f00ab1c0a8423591e587847c58ac21f64c043fc644a161a7f85791dbd94f45
     container_name: tailscale
     hostname: ${TAILSCALE_HOSTNAME:-tailscale-services}
     entrypoint: ["/usr/local/bin/tailscale-entrypoint.sh"]
@@ -77,7 +77,7 @@ services:
 
   caddy:
     <<: [*default-logging, *hardened]
-    image: caddy:2.11.9-alpine
+    image: caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
     container_name: caddy
     network_mode: "service:tailscale"
     user: "10002:10002" # Matched by CADDY_EGRESS iptables rule (lo + internal bridge backend ports only)
@@ -110,7 +110,7 @@ services:
 
   adguardhome:
     <<: [*default-logging, *hardened]
-    image: adguard/adguardhome:v1.0.3
+    image: adguard/adguardhome:v1.0.3@sha256:3b4649c9b1488ba0f4aca57c9a054bf70af1d712d34accd061c7d6fb7e450eb5
     container_name: adguardhome
     stop_grace_period: 15s
     labels:
@@ -237,7 +237,7 @@ services:
 
   hermes:
     <<: [*default-logging, *hardened]
-    image: nousresearch/hermes-agent:v1.1.2
+    image: nousresearch/hermes-agent:v1.1.2@sha256:9f8dd7b15c93167a77a9fc0b72eca822d1ff35c322f5cdd0381c3bb18ca3d312
     container_name: hermes
     stop_grace_period: 30s
     labels:
@@ -341,7 +341,7 @@ services:
 
   immich-redis:
     <<: [*default-logging, *hardened]
-    image: docker.io/valkey/valkey:9.2.2
+    image: docker.io/valkey/valkey:9.2.2@sha256:4f4df4329a2987d49cc51196136f523cbba2f8bd331cca23a7d85ca058e2d28d
     container_name: immich-redis
     user: "999:999" # Runs valkey directly without root entrypoint capabilities
     read_only: true
@@ -407,7 +407,7 @@ services:
 
   rclone-manager:
     <<: [*default-logging, *hardened]
-    image: ghcr.io/kevindiu/rclone-manager:v1.0.10
+    image: ghcr.io/kevindiu/rclone-manager:v1.0.10@sha256:19fe473b829b727f1c6920df1e1791f737e875d6c6f1f8f92e69fe8028026d53
     container_name: rclone-manager
     stop_grace_period: 30s
     read_only: true
@@ -450,7 +450,7 @@ services:
 
   moneyeasy:
     <<: [*default-logging, *hardened]
-    image: ghcr.io/kevindiu/moneyeasy:v0.3.8
+    image: ghcr.io/kevindiu/moneyeasy:v0.3.8@sha256:f41a31c5a2f2f200e78c9d62e7e3c30ba6c7c641ecec6a2427b1d386818e1f19
     container_name: moneyeasy
     stop_grace_period: 30s
     read_only: true
