@@ -147,7 +147,7 @@ services:
 
   rustdesk-hbbs:
     <<: [*default-logging, *hardened]
-    image: rustdesk/rustdesk-server:1.1.16
+    image: rustdesk/rustdesk-server:1.1.16@sha256:8ecdab65deb7c84652a626380e31d11a8f1fbafd97916d57f95c20628f943c00
     container_name: rustdesk-hbbs
     stop_grace_period: 10s
     network_mode: "service:tailscale"
@@ -172,7 +172,7 @@ services:
 
   rustdesk-hbbr:
     <<: [*default-logging, *hardened]
-    image: rustdesk/rustdesk-server:1.1.16
+    image: rustdesk/rustdesk-server:1.1.16@sha256:8ecdab65deb7c84652a626380e31d11a8f1fbafd97916d57f95c20628f943c00
     container_name: rustdesk-hbbr
     network_mode: "service:tailscale"
     user: "10001:10001" # Matched by RUSTDESK_EGRESS iptables rule (lo + tailscale0 only)
