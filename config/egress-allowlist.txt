@@ -1,6 +1,7 @@
 # Allowed outbound domains for internal app networks (hermes, rclone-manager, moneyeasy).
 # Leading dot matches the apex domain and all subdomains.
-# Reload after edits: docker compose restart egress-proxy
+# Seeded into egress-guard's SQLite DB on first startup (empty DB).
+# Manage live rules in the Web UI (http://go/egress) — changes hot-reload without restarting.
 
 # LLM APIs (hermes, moneyeasy)
 .openai.com

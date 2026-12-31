@@ -2,10 +2,12 @@
 set -eu
 
 # Enforce per-UID egress restrictions inside tailscale's shared network namespace
-# so co-located services that need no public internet cannot leak via eth0.
+# so co-located services cannot leak via the external route (tailscale-net).
 #   UID 10001 (rustdesk-hbbs / rustdesk-hbbr): loopback + tailscale0 only
-#   UID 10002 (caddy): loopback + RFC1918 Docker bridges only
-#   UID 10003 (adguardhome): loopback + tailscale0 + fixed DNS upstreams + egress-guard:3128
+#   UID 10002 (caddy): loopback + internal bridge backend ports only (blocks external/LAN route)
+#   UID 10003 (adguardhome): loopback + tailscale0 + internal egress-guard:3128 + fixed DNS upstreams
+
+EXT_IF="$(ip route show default 2>/dev/null | awk '{print $5; exit}' || true)"
 
 apply_rustdesk_rules() {
   cmd="$1"
@@ -24,9 +26,17 @@ apply_caddy_v4_rules() {
   iptables -N "$chain" 2>/dev/null || true
   iptables -F "$chain"
   iptables -A "$chain" -o lo -j RETURN
-  iptables -A "$chain" -d 10.0.0.0/8 -j RETURN
-  iptables -A "$chain" -d 172.16.0.0/12 -j RETURN
-  iptables -A "$chain" -d 192.168.0.0/16 -j RETURN
+  # Block tailnet and external default-route interface so Caddy cannot probe host LAN RFC1918
+  iptables -A "$chain" -o tailscale0 -j REJECT
+  if [ -n "$EXT_IF" ]; then
+    iptables -A "$chain" -o "$EXT_IF" -j REJECT
+  fi
+  # Allow only configured reverse_proxy backend ports on internal Docker bridges
+  for net in 10.0.0.0/8 172.16.0.0/12 192.168.0.0/16; do
+    for port in 2283 8085 8086 8087 9119; do
+      iptables -A "$chain" -d "$net" -p tcp --dport "$port" -j RETURN
+    done
+  done
   iptables -A "$chain" -j REJECT
   iptables -C OUTPUT -m owner --uid-owner 10002 -j "$chain" 2>/dev/null \
     || iptables -A OUTPUT -m owner --uid-owner 10002 -j "$chain"
@@ -49,9 +59,13 @@ apply_adguard_v4_rules() {
   iptables -F "$chain"
   iptables -A "$chain" -o lo -j RETURN
   iptables -A "$chain" -o tailscale0 -j RETURN
-  # Allow egress-guard proxy on RFC1918 bridges for HTTPS filter-list updates
+  # Allow egress-guard proxy on internal RFC1918 bridges only (never via external/LAN interface)
   for net in 10.0.0.0/8 172.16.0.0/12 192.168.0.0/16; do
-    iptables -A "$chain" -d "$net" -p tcp --dport 3128 -j RETURN
+    if [ -n "$EXT_IF" ]; then
+      iptables -A "$chain" ! -o "$EXT_IF" -d "$net" -p tcp --dport 3128 -j RETURN
+    else
+      iptables -A "$chain" -d "$net" -p tcp --dport 3128 -j RETURN
+    fi
   done
   # Allow fixed Quad9 & Cloudflare upstream/bootstrap DNS IPs only
   for ip in 9.9.9.9 9.9.9.10 149.112.112.112 149.112.112.10 1.1.1.1 1.0.0.1 104.16.248.249 104.16.249.249; do

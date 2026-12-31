@@ -51,6 +51,7 @@ jobs:
           scan-type: 'config'
           scan-ref: '.'
           severity: 'HIGH,CRITICAL'
+          cache: 'true'
           exit-code: '1'
 
   discover-images:
@@ -90,4 +91,5 @@ jobs:
           image-ref: ${{ matrix.image }}
           severity: 'HIGH,CRITICAL'
           ignore-unfixed: true
+          cache: 'true'
           exit-code: '1'

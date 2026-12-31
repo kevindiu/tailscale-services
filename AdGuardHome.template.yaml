@@ -41,18 +41,22 @@ dns:
     # Optional tailnet lookup for non-MagicDNS clients (scope to your suffix, not /ts.net/):
     # - '[/<your-tailnet>.ts.net/]100.100.100.100'
     - '[/egress-guard/]127.0.0.11' # Docker embedded DNS for http_proxy
-    - tls://dns.quad9.net
     - https://dns.quad9.net/dns-query
-    - tls://1.1.1.1
-    - https://cloudflare-dns.com/dns-query
+    - tls://dns.quad9.net
   upstream_dns_file: ""
   bootstrap_dns:
     - 9.9.9.10
     - 149.112.112.10
+    - 1.1.1.1
+    - 1.0.0.1
     - 2620:fe::10
     - 2620:fe::fe:10
-  fallback_dns: []
-  upstream_mode: parallel
+    - 2606:4700:4700::1111
+    - 2606:4700:4700::1001
+  fallback_dns:
+    - tls://1.1.1.1
+    - https://cloudflare-dns.com/dns-query
+  upstream_mode: load_balance
   fastest_timeout: 1s
   allowed_clients: []
   disallowed_clients: []
@@ -65,7 +69,7 @@ dns:
     - ::1/128
   cache_enabled: true
   cache_size: 16777216
-  cache_ttl_min: 300
+  cache_ttl_min: 0
   cache_ttl_max: 0
   cache_optimistic: true
   cache_optimistic_answer_ttl: 30s
@@ -99,9 +103,9 @@ dns:
   use_dns64: false
   dns64_prefixes: []
   serve_http3: false
-  use_http3_upstreams: true
+  use_http3_upstreams: false
   serve_plain_dns: true
-  hostsfile_enabled: true
+  hostsfile_enabled: false
   pending_requests:
     enabled: true
 
@@ -123,7 +127,7 @@ tls:
 querylog:
   dir_path: ""
   ignored: []
-  interval: 7d
+  interval: 1d
   size_memory: 1000
   enabled: true
   ignored_enabled: false
@@ -132,7 +136,7 @@ querylog:
 statistics:
   dir_path: ""
   ignored: []
-  interval: 1d
+  interval: 30d
   enabled: true
   ignored_enabled: false
 
@@ -150,12 +154,15 @@ filters:
     name: HaGeZi's Multi PRO++ - maximum protection
     id: 1793412262
   - enabled: true
-    url: https://raw.githubusercontent.com/hagezi/dns-blocklists/main/adblock/tif.medium.txt
-    name: HaGeZi's Threat Intelligence Feeds (Medium)
+    url: https://raw.githubusercontent.com/hagezi/dns-blocklists/main/adblock/tif.txt
+    name: HaGeZi's Threat Intelligence Feeds
     id: 1793412263
 
 whitelist_filters: []
-user_rules: []
+user_rules:
+  - '||mask.icloud.com^$dnsrewrite=NXDOMAIN'
+  - '||mask-h2.icloud.com^$dnsrewrite=NXDOMAIN'
+  - '||use-application-dns.net^$dnsrewrite=NXDOMAIN'
 
 dhcp:
   enabled: false
@@ -204,7 +211,7 @@ filtering:
   parental_cache_size: 1048576
   cache_time: 30
   filters_update_interval: 24
-  blocked_response_ttl: 10
+  blocked_response_ttl: 60
   filtering_enabled: true
   rewrites_enabled: true
   parental_enabled: false
@@ -217,7 +224,7 @@ clients:
     arp: false
     rdns: true
     dhcp: false
-    hosts: true
+    hosts: false
   persistent: []
 
 log:
@@ -227,7 +234,7 @@ log:
   max_size: 100
   max_age: 3
   compress: false
-  local_time: false
+  local_time: true
   verbose: false
 
 os:
@@ -235,4 +242,4 @@ os:
   user: ""
   rlimit_nofile: 0
 
-schema_version: 34
+schema_version: 35

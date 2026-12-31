@@ -4,17 +4,17 @@ Hardened Docker Compose stack running **Tailscale**, **AdGuard Home**, **RustDes
 
 ## Services
 
-All services run with zero host-exposed app ports (only `41642/udp` is published to pin WireGuard without colliding with a host `tailscaled` on `41641`). Network-layer services (`adguardhome`, `rustdesk-*`, and `caddy`) share `network_mode: "service:tailscale"`, with [`scripts/tailscale-entrypoint.sh`](scripts/tailscale-entrypoint.sh) enforcing per-UID `iptables`/`ip6tables` egress rules for `rustdesk-*` (UID `10001`: `lo` + `tailscale0` only), `caddy` (UID `10002`: `lo` + RFC1918 bridges only), and `adguardhome` (UID `10003`: `lo`, `tailscale0`, fixed Quad9/Cloudflare DNS IPs, and `egress-guard:3128` for filter-list updates). HTTP apps (`hermes`, `immich-server`, `rclone-manager`, `moneyeasy`) run on `internal: true` per-app Docker bridge networks with no `tailscale0` access and no direct internet route. `hermes`, `rclone-manager`, and `moneyeasy` reach allowlisted domains only via `egress-guard`; `immich-server` stays air-gapped on `immich-net`, while `immich-machine-learning` reaches HuggingFace model downloads via `immich-ml-egress-net` → `egress-guard`. Tailscale Serve terminates tailnet-only HTTPS via [`config/serve.json`](config/serve.json) and proxies through [`config/Caddyfile`](config/Caddyfile) to each app network; Immich's DB and authenticated Valkey run on `immich-internal` (`internal: true`), reachable only by `immich-server`.
+All services run with zero host-exposed app ports (only `41642/udp` is published to pin WireGuard without colliding with a host `tailscaled` on `41641`). Network-layer services (`adguardhome`, `rustdesk-*`, and `caddy`) share `network_mode: "service:tailscale"`, with [`scripts/tailscale-entrypoint.sh`](scripts/tailscale-entrypoint.sh) enforcing per-UID `iptables`/`ip6tables` egress rules for `rustdesk-*` (UID `10001`: `lo` + `tailscale0` only), `caddy` (UID `10002`: `lo` + internal bridge backend ports only, blocking `tailscale0` and external/LAN egress), and `adguardhome` (UID `10003`: `lo`, `tailscale0`, fixed Quad9/Cloudflare DNS IPs, and internal `egress-guard:3128` for filter-list updates). HTTP apps (`hermes`, `immich-server`, `rclone-manager`, `moneyeasy`) run on `internal: true` per-app Docker bridge networks with no `tailscale0` access and no direct internet route. `hermes`, `rclone-manager`, and `moneyeasy` reach allowlisted domains only via `egress-guard`; `immich-server` stays air-gapped on `immich-net`, while `immich-machine-learning` reaches HuggingFace model downloads via `immich-ml-egress-net` → `egress-guard`. Tailscale Serve terminates tailnet-only HTTPS via [`config/serve.json`](config/serve.json) and proxies through [`config/Caddyfile`](config/Caddyfile) to each app network; Immich's DB and authenticated Valkey run on `immich-internal` (`internal: true`), reachable only by `immich-server`.
 
 | Service | Purpose | Tailnet Ports | Limits |
 | :--- | :--- | :--- | :--- |
 | **`tailscale`** | WireGuard mesh, Exit Node, HTTPS Serve | `41642/udp` *(host)*, `2443`/`3443`/`5443`/`7443`/`8443`/`9443` (HTTPS) | 512M / 256 PIDs |
 | **`caddy`** | Internal loopback-to-bridge HTTP proxy | *(loopback only)* | 128M / 128 PIDs |
 | **`egress-guard`** | Allowlisted egress proxy & live Web UI (Rust + SQLite) | `7443` (HTTPS UI, `go/egress`), `:3128` *(internal)* | 128M / 128 PIDs |
-| **`adguardhome`** | Ad-blocking DNS (DoH/DoT/H3 + DNSSEC) | `53` (DNS), `3443` (HTTPS UI) | 1.5G / 256 PIDs |
+| **`adguardhome`** | Ad-blocking DNS (DoH/DoT + DNSSEC) | `53` (DNS), `3443` (HTTPS UI) | 2G / 256 PIDs |
 | **`rustdesk-hbbs` / `hbbr`** | Private RustDesk ID & relay (`-k _`) | `21115–21119` | 256M / 256 PIDs each |
 | **`hermes`** | Containerized Hermes AI Agent + UI | `9443` (HTTPS, Basic Auth) | 2G / 1024 PIDs |
-| **`immich`** | Private photo/video backup + ML | `2443` (HTTPS UI / Mobile App) | 2G server, 4G ML, 1G DB, 256M cache |
+| **`immich`** | Private photo/video backup + ML | `2443` (HTTPS UI / Mobile App) | 2G server, 4G ML, 1.5G DB, 256M cache |
 | **`rclone-manager`** | Cloud backup, versioning & file browser | `5443` (HTTPS UI, Login) | 1G / 256 PIDs |
 | **`moneyeasy`** | Personal expense tracker PWA (`go` + SQLite) | `8443` (HTTPS UI / Ingest API) | 512M / 256 PIDs |
 | **`golink`** | Private `go/` shortlinks (`tsnet` + SQLite) | `http://go/` (own `go` tailnet node) | 256M / 128 PIDs |
@@ -39,7 +39,7 @@ All services run with zero host-exposed app ports (only `41642/udp` is published
 ## Service Setup
 
 ### AdGuard Home (`https://tailscale-services.<tailnet>.ts.net:3443`)
-Restore [`AdGuardHome.template.yaml`](AdGuardHome.template.yaml) (pre-tuned with Quad9/Cloudflare DoH+DoT+H3, DNSSEC, 16 MB optimistic cache, Tailscale IPv4/IPv6 PTR, HaGeZi Multi PRO++, and HaGeZi TIF Medium; default login `admin`/`admin`), or complete the wizard *(if using the wizard, set Admin Web Interface to `127.0.0.1` port `3000` — the default `0.0.0.0:80` breaks `:3443` and exposes plain HTTP)*:
+Restore [`AdGuardHome.template.yaml`](AdGuardHome.template.yaml) (pre-tuned with Quad9/Cloudflare DoH+DoT, DNSSEC, 16 MB optimistic cache, Tailscale IPv4/IPv6 PTR, HaGeZi Multi PRO++, and HaGeZi TIF Full; default login `admin`/`admin`), or complete the wizard *(if using the wizard, set Admin Web Interface to `127.0.0.1` port `3000` — the default `0.0.0.0:80` breaks `:3443` and exposes plain HTTP)*:
 ```bash
 docker compose stop adguardhome
 cp AdGuardHome.template.yaml data/adguard/conf/AdGuardHome.yaml
@@ -59,7 +59,7 @@ Get the server key with `cat data/rustdesk/id_ed25519.pub`, then set in your cli
 HTTP apps on `internal: true` networks (`hermes`, `rclone-manager`, `moneyeasy`) reach the internet only through `egress-guard` ([`ghcr.io/kevindiu/egress-guard`](https://github.com/kevindiu/egress-guard)), which enforces a hot-reloaded domain allowlist, blocks private/LAN/tailnet CIDRs, and provides a live traffic monitor with one-click Allow.
 - On first startup with an empty DB, rules are seeded from [`config/egress-allowlist.txt`](config/egress-allowlist.txt).
 - Set `EGRESS_GUARD_PASSWORD` (and optionally `EGRESS_GUARD_SESSION_SECRET`) in `.env` — internal app containers share its bridge networks, so the UI must stay password-protected.
-- Persists SQLite (`DELETE` journal mode) in `./data/egress-guard` (UID `65532`, backed up via `rclone-manager` at `/source/egress-guard`).
+- Persists SQLite (`DELETE` journal mode) in `./data/egress-guard` (UID `65532`, backed up via `rclone-manager` at `/source/data/egress-guard`).
 - `immich-server` has no proxy and stays fully air-gapped on `immich-net`; `immich-machine-learning` reaches HuggingFace model downloads via `immich-ml-egress-net` → `egress-guard` (allow `.huggingface.co` and `.hf.co` in `http://go/egress` on existing DBs).
 - MoneyEasy IMAP polling (`:993`) bypasses HTTP proxies; if you enable `IMAP_PASSWORD`, `moneyeasy-net` requires direct egress instead of `internal: true`.
 
@@ -88,7 +88,7 @@ Open the URL in a browser to create your admin account on first visit (or pre-se
 ### MoneyEasy (`https://tailscale-services.<tailnet>.ts.net:8443`)
 Open the URL in a browser (or Safari **Add to Home Screen** for PWA).
 - Optional `.env` settings: `MONEYEASY_APP_PASSWORD` (Web UI login), `MONEYEASY_INGEST_API_KEY` (fixed `X-API-Key` for iOS Shortcuts `/api/v1/ingest/push` & email webhooks `/api/v1/ingest/email`), LLM keys, and `MONEYEASY_IMAP_PASSWORD`.
-- Persists SQLite WAL state in `./data/moneyeasy/moneyeasy.db` (backed up via `rclone-manager` at `/source/moneyeasy`).
+- Persists SQLite WAL state in `./data/moneyeasy/moneyeasy.db` (backed up via `rclone-manager` at `/source/data/moneyeasy`).
 
 ### Golink (`http://go/`)
 Joins the tailnet directly via embedded `tsnet` as `go` (reuses `TS_AUTHKEY`, or set a dedicated tagged `GOLINK_TS_AUTHKEY` in `.env`).
@@ -103,6 +103,7 @@ Joins the tailnet directly via embedded `tsnet` as `go` (reuses `TS_AUTHKEY`, or
 **Update images** (daily [Renovate](.github/workflows/renovate.yml) PRs check all pinned images in `docker-compose.yml`; `make update` validates config, initializes volume dirs, pulls/updates Compose so dependents re-attach to `tailscale`'s namespace, and runs `make sync-golink`):
 ```bash
 make update
+make prune   # optional: remove unused old images and build cache
 ```
 If a config edit recreates `tailscale`, verify with `docker compose ps` that dependents also recreated.
 

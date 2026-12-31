@@ -1,4 +1,4 @@
-.PHONY: help update validate pull up down restart ps logs serve-status init sync-golink
+.PHONY: help update validate pull up down restart ps logs serve-status init sync-golink prune
 .DEFAULT_GOAL := help
 
 WAIT_TIMEOUT ?= 300
@@ -44,3 +44,7 @@ init: ## Initialize data/ directories and permissions
 
 sync-golink: ## Sync Compose golink labels to http://go/
 	./scripts/sync-golink.sh
+
+prune: ## Remove unused Docker images and build cache (preserves volumes)
+	docker image prune -af
+	docker builder prune -f
