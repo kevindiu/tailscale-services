@@ -1,4 +1,4 @@
-# Allowed outbound domains for internal app networks (hermes, rclone-manager, moneyeasy).
+# Allowed outbound domains via egress-guard (hermes, rclone-manager, moneyeasy, adguardhome, immich-machine-learning).
 # Leading dot matches the apex domain and all subdomains.
 # Seeded into egress-guard's SQLite DB on first startup (empty DB).
 # Manage live rules in the Web UI (http://go/egress) — changes hot-reload without restarting.
@@ -12,7 +12,7 @@
 .deepseek.com
 .groq.com
 
-# Chat channels (hermes)
+# Chat channels (hermes, moneyeasy)
 api.telegram.org
 .discord.com
 

@@ -4,7 +4,9 @@ Hardened Docker Compose stack running **Tailscale**, **AdGuard Home**, **RustDes
 
 ## Services
 
-All services run with zero host-exposed app ports (only `41642/udp` is published to pin WireGuard without colliding with a host `tailscaled` on `41641`). Network-layer services (`adguardhome`, `rustdesk-*`, and `caddy`) share `network_mode: "service:tailscale"`, with [`scripts/tailscale-entrypoint.sh`](scripts/tailscale-entrypoint.sh) enforcing `APP_BRIDGE_INPUT` ingress rules (blocking NEW inbound connections from internal app bridges so apps cannot reach AdGuard `:53` or RustDesk) plus per-UID `iptables`/`ip6tables` egress rules for `rustdesk-*` (UID `10001`: `lo` + `tailscale0` only), `caddy` (UID `10002`: `lo` + internal bridge backend ports only, blocking `tailscale0` and external/LAN egress), and `adguardhome` (UID `10003`: `lo`, `tailscale0`, fixed Quad9/Cloudflare DNS IPs, and internal `egress-guard:3128` for filter-list updates). HTTP apps (`hermes`, `immich-server`, `rclone-manager`, `moneyeasy`) run on `internal: true` per-app Docker bridge networks with no `tailscale0` access and no direct internet route. `hermes`, `rclone-manager`, and `moneyeasy` reach allowlisted domains only via `egress-guard`; `immich-server` stays air-gapped on `immich-net`, while `immich-machine-learning` reaches HuggingFace model downloads via `immich-ml-egress-net` → `egress-guard`. Tailscale Serve terminates tailnet-only HTTPS via [`config/serve.json`](config/serve.json) and proxies through [`config/Caddyfile`](config/Caddyfile) to each app network; Immich's DB and authenticated Valkey run on `immich-internal` (`internal: true`), reachable only by `immich-server`.
+- **Zero host app ports:** Only `41642/udp` is published (pins WireGuard without colliding with a host `tailscaled` on `41641`). Tailscale Serve terminates tailnet-only HTTPS via [`config/serve.json`](config/serve.json) (`AllowFunnel: false`) and proxies through [`config/Caddyfile`](config/Caddyfile) to each app network.
+- **Shared namespace with firewall rules:** Only `adguardhome`, `rustdesk-*`, and `caddy` share `network_mode: "service:tailscale"`. [`scripts/tailscale-entrypoint.sh`](scripts/tailscale-entrypoint.sh) enforces `APP_BRIDGE_INPUT` (blocks NEW inbound connections from internal app bridges to AdGuard `:53` and RustDesk) plus per-UID `iptables`/`ip6tables` egress rules for `rustdesk-*` (UID `10001`: `lo` + `tailscale0`), `caddy` (UID `10002`: `lo` + internal bridge backend ports only, blocking `tailscale0` and external/LAN routes), and `adguardhome` (UID `10003`: `lo`, `tailscale0`, fixed Quad9/Cloudflare DNS IPs, and internal `egress-guard:3128`).
+- **Isolated app networks:** `hermes`, `immich-server`, `rclone-manager`, and `moneyeasy` run on `internal: true` per-app bridges with no `tailscale0` or direct internet route. `hermes`, `rclone-manager`, and `moneyeasy` reach allowlisted domains only via `egress-guard`; `immich-server` stays air-gapped on `immich-net` (with Postgres and Valkey on `immich-internal`), while `immich-machine-learning` reaches HuggingFace via `immich-ml-egress-net` → `egress-guard`.
 
 | Service | Purpose | Tailnet Ports | Limits |
 | :--- | :--- | :--- | :--- |
@@ -21,20 +23,20 @@ All services run with zero host-exposed app ports (only `41642/udp` is published
 
 ## Quick Start
 
-1. **Create a Tailscale auth key:** In [Tailscale Admin → Keys](https://login.tailscale.com/admin/settings/keys), generate a **Reusable**, **Pre-approved** key (no tags needed).
+1. **Create a Tailscale auth key:** In [Tailscale Admin → Keys](https://login.tailscale.com/admin/settings/keys), generate a **Reusable**, **Pre-approved** key tagged **`tag:services`** (defines zero outbound ACL grants via [`config/policy.template.hujson`](config/policy.template.hujson) and automatically disables key expiry).
 2. **Configure `.env` and start:**
    ```bash
    cp env.example .env && chmod 600 .env
-   # Set TS_AUTHKEY, HERMES_DASHBOARD_PASSWORD, IMMICH_DB_PASSWORD, and IMMICH_REDIS_PASSWORD in .env
-   ./scripts/init-volumes.sh
-   docker compose up -d
+   # Set TS_AUTHKEY, EGRESS_GUARD_PASSWORD, HERMES_DASHBOARD_PASSWORD, IMMICH_DB_PASSWORD, and IMMICH_REDIS_PASSWORD in .env
+   make init
+   make up
    ```
 3. **Configure Tailscale Admin:**
-   - **[Machines](https://login.tailscale.com/admin/machines):** Open `...` on `tailscale-services` → **Disable key expiry** and **Edit route settings** → check **Use as exit node**.
-     *(With `TS_AUTH_ONCE=true`, if the node is deleted or expires, stop the stack, remove `data/tailscale/tailscaled.state`, and start again.)*
+   - **[Machines](https://login.tailscale.com/admin/machines):** Open `...` on `tailscale-services` → **Edit route settings** → check **Use as exit node** (confirm both `tailscale-services` and `go` carry `tag:services`).
+     *(With `TS_AUTH_ONCE=true`, if the node is deleted, stop the stack, remove `data/tailscale/tailscaled.state`, and start again.)*
    - **[DNS](https://login.tailscale.com/admin/dns):** Add `tailscale-services`'s Tailscale IPv4 (and IPv6) as a custom nameserver, open `...` on it and enable **Use with exit node**, then enable **Override local DNS**, **MagicDNS**, and **HTTPS Certificates**.
      *(Don't add a secondary public DNS like `1.1.1.1` — clients race multiple nameservers and bypass AdGuard. Enabling **Use with exit node** keeps exit-node clients on AdGuard instead of the container's bootstrap DNS.)*
-   - Verify HTTPS routes: `docker compose exec tailscale tailscale serve status`
+   - Verify HTTPS routes: `make serve-status`
 
 ## Service Setup
 
@@ -52,7 +54,7 @@ docker compose start adguardhome
 ### RustDesk
 Get the server key with `cat data/rustdesk/id_ed25519.pub`, then set in your client (**Settings → Network → ID/Relay Server**):
 - **ID Server:** `tailscale-services` (or `<TAILSCALE_IP>`)
-- **Relay Server:** `<TAILSCALE_IP>:21117`
+- **Relay Server:** `tailscale-services:21117` (or `<TAILSCALE_IP>:21117`)
 - **Key:** contents of `id_ed25519.pub`
 
 ### Egress Guard (`https://tailscale-services.<tailnet>.ts.net:7443` / `http://go/egress`)
@@ -82,8 +84,9 @@ Open the URL in a browser to create your admin account, then point the Immich mo
 
 ### Rclone Manager (`https://tailscale-services.<tailnet>.ts.net:5443`)
 Open the URL in a browser to create your admin account on first visit (or pre-seed via `RCLONE_MANAGER_ADMIN_USER` / `RCLONE_MANAGER_ADMIN_PASSWORD` in `.env`, min 8 chars).
-- Immich library (`${IMMICH_UPLOAD_LOCATION}`) is mounted read-only at `/source/immich`; restored files can target `/restore` (`./data/rclone-manager/restore`).
+- Mounts only backup targets read-only: `${IMMICH_UPLOAD_LOCATION}` at `/source/immich`, plus `/source/data/{moneyeasy,adguard/conf,hermes,golink,egress-guard,rustdesk}` (restored files target `/restore` → `./data/rclone-manager/restore`).
 - Configure remotes (Google Drive, Crypt, S3, etc.) and scheduled incremental `--backup-dir` jobs directly in the Web UI.
+- **Disaster recovery:** Keep an off-host backup of `.env` and `data/rclone-manager/rclone.conf` (contains crypt remote passwords) in a password manager — encrypted cloud backups cannot be decrypted without them.
 
 ### MoneyEasy (`https://tailscale-services.<tailnet>.ts.net:8443`)
 Open the URL in a browser (or Safari **Add to Home Screen** for PWA).
@@ -91,14 +94,16 @@ Open the URL in a browser (or Safari **Add to Home Screen** for PWA).
 - Persists SQLite WAL state in `./data/moneyeasy/moneyeasy.db` (backed up via `rclone-manager` at `/source/data/moneyeasy`).
 
 ### Golink (`http://go/`)
-Joins the tailnet directly via embedded `tsnet` as `go` (reuses `TS_AUTHKEY`, or set a dedicated tagged `GOLINK_TS_AUTHKEY` in `.env`).
-- In [Tailscale Admin → Machines](https://login.tailscale.com/admin/machines), open `...` on `go` → **Edit ACL tags** → assign `tag:services` (zero outbound tailnet grants, disables key expiry automatically).
+Joins the tailnet directly via embedded `tsnet` as `go` (reuses `TS_AUTHKEY`, or set a dedicated `tag:services` `GOLINK_TS_AUTHKEY` in `.env`).
+- Confirm `go` carries `tag:services` in [Tailscale Admin → Machines](https://login.tailscale.com/admin/machines) (zero outbound tailnet grants, automatic key-expiry disable).
 - Run `make sync-golink` (also auto-run by `make up` / `make update`) to sync `golink.short` / `golink.port` labels from [`docker-compose.yml`](docker-compose.yml) to `http://go/` without touching manually added links.
 - Persists `tsnet` state and SQLite DB (`golink.db`) in `./data/golink` (runs as UID `65532`; on Linux hosts run `sudo chown 65532:65532 data/golink`).
 
 ## Maintenance & Troubleshooting
 
-**Security CI:** [`.github/workflows/security.yml`](.github/workflows/security.yml) runs **Gitleaks** (secret scanning) and **Trivy** (`config` and `image` scans for `HIGH`/`CRITICAL` issues) on pushes to `main`, PRs, and a daily schedule.
+**GitOps & Security CI:**
+- **Tailscale ACLs:** [`.github/workflows/tailscale-acl.yml`](.github/workflows/tailscale-acl.yml) tests PRs and applies [`config/policy.template.hujson`](config/policy.template.hujson) on `main` (requires GitHub Secrets: `TS_ADMIN_EMAIL`, `TS_TAILNET`, `TS_OAUTH_CLIENT_ID`, `TS_OAUTH_SECRET`).
+- **Security scans:** [`.github/workflows/security.yml`](.github/workflows/security.yml) runs **Gitleaks** and **Trivy** (`config` + `image`, `HIGH`/`CRITICAL`) on pushes, PRs, and daily schedule.
 
 **Update images** (daily [Renovate](.github/workflows/renovate.yml) PRs check all pinned images in `docker-compose.yml`; `make update` validates config, initializes volume dirs, pulls/updates Compose so dependents re-attach to `tailscale`'s namespace, and runs `make sync-golink`):
 ```bash
